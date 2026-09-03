@@ -8,10 +8,10 @@
         {
             "name": "PlatformIO",
             "includePath": [
-                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/src",
-                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/MPU9250_asukiaaa/src",
-                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/Adafruit GFX Library",
-                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/Adafruit BusIO",
+                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/src",
+                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/MPU9250_asukiaaa/src",
+                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/Adafruit GFX Library",
+                "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/Adafruit BusIO",
                 "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/SPI",
                 "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/Wire",
                 "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/Wire/utility",
@@ -117,10 +117,10 @@
             "browse": {
                 "limitSymbolsToIncludedHeaders": true,
                 "path": [
-                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/src",
-                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/MPU9250_asukiaaa/src",
-                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/Adafruit GFX Library",
-                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/.pio/libdeps/teensy41/Adafruit BusIO",
+                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/src",
+                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/MPU9250_asukiaaa/src",
+                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/Adafruit GFX Library",
+                    "C:/Users/emil/OneDrive - Danmarks Tekniske Universitet/_Fag/Semester 7/34765 - Digital Control/Basebot_6 project/DigitalControl/.pio/libdeps/teensy41/Adafruit BusIO",
                     "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/SPI",
                     "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/Wire",
                     "C:/Users/emil/.platformio/packages/framework-arduinoteensy/libraries/Wire/utility",
