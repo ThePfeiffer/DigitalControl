@@ -41,7 +41,7 @@ void printLog();
 /**
  * Global variables */
 // Sample time can not go lower than 300us
-const uint32_t sampleTimeUs = 10000; // desired sample time in us
+const uint32_t sampleTimeUs = 400; // desired sample time in us
 // const float ts = sampleTimeUs * 1e-6; // sample time in seconds
 // Robot configuration
 const float gear = 9.6;
@@ -104,6 +104,7 @@ void printLog()
   Serial.println("% 8-9 motor vel (left, right) (rad/s)");
   Serial.println("% 10  Battery voltage (V)");
   Serial.println("% 11-13 Gyro (x,y,z)(x, tilt, turnrate) (deg/s)");
+  Serial.println("% 14-15 Motor current (left, right) (A)");
 
   for (int i = 0; i < logsCnt; i++)
   {
@@ -121,6 +122,8 @@ void printLog()
     Serial.print(" ");    Serial.print(d->gyro[0],2);      // 11 (deg/s)
     Serial.print(" ");    Serial.print(d->gyro[1],2);      // 12 (deg/s)
     Serial.print(" ");    Serial.print(d->gyro[2],2);      // 13 (deg/s)
+    Serial.print(" ");    Serial.print(d->motorCurrent[0],2); // 14 (A)
+    Serial.print(" ");    Serial.print(d->motorCurrent[1],2); // 15 (A)
     Serial.println("");
     d++;
   }
@@ -259,6 +262,90 @@ void sequenceTwoSteps()
   }
 }
 
+void spikeSequence()
+  { // this function is called at every sample time
+  // and should never wait in a loop.
+  // Update variables as needed and return.
+  bool button;
+  //
+  // this is a state machine
+  // state 0: wait for start button press
+  // other states are part of a sequence
+  switch (state)
+  { // run mission, initial value
+    case 0: // State 0 is just inactive, waiting for the start signal.
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button or robot.missionStart)
+      { // starting by a short time to get zero velocity data to the log
+        // reset for new run
+        start();
+        // Prepare next state
+        desiredValue = 0; // reference value to the controller
+        // to get start the log with no velocity
+        endTime = time_sec + 0.020; // new state to end after 20ms
+        state = 10;
+      }
+      break;
+    case 10: // Waiting for first step (zero velocity to log) to finish.
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 6;  // should be in meters/sec, but is motor voltage for now,
+        endTime = time_sec + 0.010 ; // ~ 10 ms
+        state = 11;
+      }
+      break;
+    case 11: // First step
+      // test if ready for next state
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 0;
+        endTime = time_sec + 0.300; //~ 300ms
+        state = 12;
+      }
+      break;
+    case 12: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 6;
+        endTime = time_sec + 0.010;
+        state = 13;
+      }
+      break;
+    case 13: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 0;
+        endTime = time_sec + 0.300;
+        state = 14;
+      }
+      break;
+    case 14: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 6;
+        endTime = time_sec + 0.010;
+        state = 100;
+      }
+      break;
+    case 100: // Maintain last step
+      // stop after end time
+      if (time_sec > endTime)
+      { // stop, but continue logging for a while (0.3 sec)
+        stop(0.3); // actually sets state to 999 (i.e. default:)
+      }
+      break;
+    default: // Hold until finished
+      // this state is needed to enable a new start
+      if (time_sec > endTime)
+        finished();
+      break;
+  }
+}
+
+
 /**
  * make the control */
 void controlUpdate()
@@ -302,9 +389,11 @@ void updateLog()
     logs[logsCnt].poseVel[0] = poseVel[0];
     logs[logsCnt].poseVel[1] = poseVel[1];
     // add more items as needed, NB! also the the struct definition at top.
+    // Gyro
     logs[logsCnt].gyro[0] = imu2.gyro[0];
     logs[logsCnt].gyro[1] = imu2.gyro[1];
     logs[logsCnt].gyro[2] = imu2.gyro[2];
+
 
     logsCnt++;
   }
@@ -341,7 +430,8 @@ void loop ( void )
       imu2.tick();
       encoder.tick();
       // updatePose();
-      sequenceTwoSteps();
+      // sequenceTwoSteps();
+      spikeSequence();
       //
       if (state > 0)
       { // Only if started
