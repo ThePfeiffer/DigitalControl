@@ -1,4 +1,6 @@
-
+clear;
+clc;
+close all;
 %%
 % 1 time (sec)
 % 2 state
@@ -140,9 +142,35 @@ title('Bode plot of motor voltage to motor velocity, Left')
 
 %% PI frequency
 
-[mag, phase] = bode(G);
+[mag, phase, wout] = bode(G);
 
-N = 3;
+mag = squeeze(mag);                % linear magnitude
+wout = squeeze(wout);  
+phase = squeeze(phase);
 
-phi_i = -18;
+magdB = 20*log10(mag);
 
+Ni = 3;
+phi_i = rad2deg(-atan(1/Ni))
+phi_margin = 60;
+
+phi_c = -180+phi_margin-phi_i
+
+% get frequency at margin
+w_c = interp1(phase, wout, phi_c);
+
+% magnitude at w_c in dB
+mag_c = interp1(wout, magdB, w_c);
+
+Kp = 10^(-mag_c/20)
+
+ti = N/w_c
+
+%%
+% Hand tune to reduce overshoot
+% calculated:
+% ti = 0.0468
+% Kp = 0.0203
+
+ti = 0.033
+Kp = 0.0135
