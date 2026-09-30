@@ -41,7 +41,7 @@ void printLog();
 /**
  * Global variables */
 // Sample time can not go lower than 300us
-const uint32_t sampleTimeUs = 400; // desired sample time in us
+const uint32_t sampleTimeUs = 500*1000; // desired sample time in us
 // const float ts = sampleTimeUs * 1e-6; // sample time in seconds
 // Robot configuration
 const float gear = 9.6;
@@ -164,7 +164,7 @@ void start()
   logsCnt = 0;
   // change motor PWM frequency for sampling time test
   // should not be above 100000 (100kHz), default is 80kHz.
-  motor.setPWMfrq(80000);
+  motor.setPWMfrq(80000); // was 80000
   time_sec = 0;
   encoder.encoder[0] = 0; // left motor encoder
   encoder.encoder[1] = 0; // right motor encoder
@@ -243,6 +243,71 @@ void sequenceTwoSteps()
       if (time_sec > endTime)
       { // change to next values
         desiredValue = 6;
+        endTime = time_sec + 0.5;
+        state = 100;
+      }
+      break;
+    case 100: // Maintain last step
+      // stop after end time
+      if (time_sec > endTime)
+      { // stop, but continue logging for a while (0.3 sec)
+        stop(0.3); // actually sets state to 999 (i.e. default:)
+      }
+      break;
+    default: // Hold until finished
+      // this state is needed to enable a new start
+      if (time_sec > endTime)
+        finished();
+      break;
+  }
+}
+
+void sequenceTwoStepsMetersPerSecond()
+{ // this function is called at every sample time
+  // and should never wait in a loop.
+  // Update variables as needed and return.
+  bool button;
+  //
+  // this is a state machine
+  // state 0: wait for start button press
+  // other states are part of a sequence
+  switch (state)
+  { // run mission, initial value
+    case 0: // State 0 is just inactive, waiting for the start signal.
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button or robot.missionStart)
+      { // starting by a short time to get zero velocity data to the log
+        // reset for new run
+        start();
+        // Prepare next state
+        desiredValue = 0; // reference value to the controller
+        // to get start the log with no velocity
+        endTime = time_sec + 0.020; // new state to end after 20ms
+        state = 10;
+      }
+      break;
+    case 10: // Waiting for first step (zero velocity to log) to finish.
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 0.3;  // should be in meters/sec
+        endTime = time_sec + 0.48 ; // ~ 0.5 second
+        state = 11;
+      }
+      break;
+    case 11: // First step
+      // test if ready for next state
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 0.6;
+        endTime = time_sec + 0.50;
+        state = 12;
+      }
+      break;
+    case 12: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredValue = 0.9;
         endTime = time_sec + 0.5;
         state = 100;
       }
@@ -351,17 +416,39 @@ void spikeSequence()
 void controlUpdate()
 { // do control during a mission only.
   // called at every tick
+  
+  const float r2m = wheelRadius/gear;
+  float velRef = desiredValue/r2m; //convert from m/s to rad/s
   //
-  float velRef = desiredValue;
-  //
-  // For a start, the desiredValue
-  // is just used as motor voltage
-  //
-  // Left motor voltage (-9V to +9V)
-  motor.motorVoltage[0] = -velRef;
-  // Right motor voltage (-9V to +9V)
-  motor.motorVoltage[1] = velRef;
-  //
+  // // For a start, the desiredValue is just used as motor voltage
+  // //
+  // // Left motor voltage (-9V to +9V)
+  // motor.motorVoltage[0] = -velRef;
+  // // Right motor voltage (-9V to +9V)
+  // motor.motorVoltage[1] = velRef;
+  // //
+
+  // P-controller
+  // Measured wheel velocity (positive is forward)
+  float velLeft = -encoder.motorVelocity[0];
+  float velRight = encoder.motorVelocity[1];
+
+  const float Kp = 0.0135;
+
+  float error_L = velRef-velLeft; 
+  float error_R = velRef-velRight;
+
+  // motor voltage (-9V to +9V)
+
+  const float maxMotorVoltage = 9.0;
+
+  motor.motorVoltage[0] = constrain(-(Kp * error_L), -maxMotorVoltage, maxMotorVoltage);
+  motor.motorVoltage[1] = constrain(Kp * error_R,-maxMotorVoltage, maxMotorVoltage);
+
+
+  // motor.motorVoltage[0] = Kp*error_L;
+  // motor.motorVoltage[1] = Kp*error_R;
+
   // in the main loop, there is a motor.tick() that actually send the
   // values to the motor.
 }
@@ -431,7 +518,8 @@ void loop ( void )
       encoder.tick();
       // updatePose();
       // sequenceTwoSteps();
-      spikeSequence();
+      sequenceTwoStepsMetersPerSecond();
+      // spikeSequence();
       //
       if (state > 0)
       { // Only if started

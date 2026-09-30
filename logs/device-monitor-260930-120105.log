@@ -1,0 +1,21 @@
+% Basebot log for Saga
+% Sample time 500000 us, Gear 9.60, Wheels 0.03 m, PPR 48
+% maximum log samples 3571 each sized 112 bytes
+% 1 time (sec)
+% 2 state
+% 3   Desired value
+% 4-5 motor voltage (left,right) (V)
+% 6-7 Encoder count (left, right)
+% 8-9 motor vel (left, right) (rad/s)
+% 10  Battery voltage (V)
+% 11-13 Gyro (x,y,z)(x, tilt, turnrate) (deg/s)
+% 14-15 Motor current (left, right) (A)
+0.0000 10 0.00 0.00 0.00 0 0 0.00 0.00 11.39 0.41 -0.74 5.77 -0.09 0.02
+0.5000 11 0.30 1.23 1.23 0 0 0.00 0.00 11.40 0.01 0.06 -0.24 -0.10 0.03
+1.0000 12 0.60 2.47 2.47 151 94 0.00 0.00 11.39 0.41 -0.19 0.09 -0.09 0.05
+1.5000 12 0.60 2.47 1.91 715 728 0.00 41.40 11.39 0.01 -0.22 -0.03 -0.00 0.11
+2.0000 100 0.90 2.08 2.83 1328 1224 120.46 64.96 11.38 -0.63 0.39 -0.03 -0.08 0.07
+2.5000 100 0.90 2.82 2.29 1830 2021 65.66 104.29 11.39 -0.17 -0.16 0.12 -0.05 0.11
+3.0000 2 0.00 -1.30 -1.72 2566 2668 96.38 127.25 11.38 -0.17 0.09 -0.21 -0.02 0.07
+% sent 7 log lines
+% Robot 70 Saga (PCB version 6.3, SVN version 47, battery 11.4 V)
