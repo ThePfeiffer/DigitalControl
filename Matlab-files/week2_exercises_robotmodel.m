@@ -55,7 +55,7 @@ plot(dd(:,1), [0; diff(dd(:, 6))])
 grid on
 legend('motor voltage', 'motor velocity / 100', 'motor current', 'change in encoder count')
 xlabel('Time (sec)')
-title('Left motor, TwoStep')
+title('Left motor, Spike')
 xlim([0.015, 0.05])
 
 dd = load('Basebot_6 project\DigitalControl\logs\device-monitor-260909-100551_Spike.log'); % use the filename and directory of your logfile.
@@ -69,7 +69,7 @@ plot(dd(:,1), [0; diff(dd(:, 7))])
 grid on
 legend('motor voltage', 'motor velocity / 100', 'motor current', 'change in encoder count')
 xlabel('Time (sec)')
-title('Right motor, TwoStep')
+title('Right motor, Spike')
 xlim([dd(1, 1), dd(end, 1)])
 
 %%
@@ -102,7 +102,6 @@ D = dTss/dWss
 %%
 syms('J');
 
-
 s1 = (-(D*L + J*R) - sqrt(D^2*L^2 - 2*D*J*L*R + J^2*R^2-4*J*Kb*Kt*L))/(2*J*L);
 s2 = (-(D*L + J*R) + sqrt(D^2*L^2 - 2*D*J*L*R + J^2*R^2-4*J*Kb*Kt*L))/(2*J*L);
 
@@ -114,6 +113,12 @@ w1 = 1/tau1;
 J1 = double(vpa(solve(s1 == -w1, J)));
 J2 = double(vpa(solve(s2 == -w1, J)));
 J = J2(2)
+%%
+
+
+
+
+
 %% Exercise 2 - Transfer function
 
 open("motor_model_PI_Control.slx")
@@ -126,14 +131,14 @@ r2m = wheel_r/gear; % (radian/s to meter/s)
 
 Jr = Robot_mass/2 * (wheel_r/gear)^2
 
-mesDelay = 0.01;
+mesDelay = 0.01; % 10 ms delay
 
 s = tf('s');
-Gs = Kt/(J*L*s^2 + (D*L+J*R)*s + D*R + Kt*Kb)
+Gs = Kt/(J*L*s^2 + (D*L+J*R)*s + D*R + Kt*Kb) % transfer function of robot (no delay)
 [num, den] = pade(mesDelay, 2)
-Gd = tf(num, den);
+Gd = tf(num, den); % transfer function for the delay
 
-G = Gs*Gd
+G = Gs*Gd % transfer function of system
 %%
 figure()
 bode(G)
@@ -157,20 +162,41 @@ phi_margin = 60;
 phi_c = -180+phi_margin-phi_i
 
 % get frequency at margin
-w_c = interp1(phase, wout, phi_c);
+w_c = interp1(phase, wout, phi_c)
 
 % magnitude at w_c in dB
-mag_c = interp1(wout, magdB, w_c);
+mag_c = interp1(wout, magdB, w_c)
 
 Kp = 10^(-mag_c/20)
 
-ti = N/w_c
+ti = Ni/w_c
 
 %%
 % Hand tune to reduce overshoot
-% calculated:
+% J = J
+% calculated values:
 % ti = 0.0468
 % Kp = 0.0203
 
+
 ti = 0.033
 Kp = 0.0135
+
+%%
+C = Kp * (1/(ti*s) + 1); % Pi controller
+
+L = C*G; % full system
+[GM, PM, Wcg, Wcp] = margin(L); % get margins
+
+fprintf('Phase Margin = %.2f deg\n', PM); % phase margin
+fprintf('Gain Crossover Frequency = %.2f rad/s\n', Wcp); % gain
+
+
+%%
+
+T = feedback(L,1)
+info = stepinfo(T)
+
+%%
+
+
