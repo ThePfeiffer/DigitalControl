@@ -69,13 +69,18 @@ clear
 
 load('Matlab-files\PI_controller.mat')
 open('Matlab-files\motor_model_P_Control_ZOH.slx')
-%%
+
 % Sample times for simulation
 % just stable:
 Ts = 0.063;
 
 % good enough
 Ts = 0.042;
+
+% normal
+Ts = 0.001;
+
+Ts = 0.030;
 
 
 %%

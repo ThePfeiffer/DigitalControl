@@ -517,6 +517,7 @@ void loop ( void )
       imu2.tick();
       encoder.tick();
       // updatePose();
+      
       // sequenceTwoSteps();
       sequenceTwoStepsMetersPerSecond();
       // spikeSequence();
