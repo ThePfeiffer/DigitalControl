@@ -37,21 +37,29 @@ void printLog();
 #include "src/umotor.h"
 #include "src/uimu2.h"
 #include "src/uencoder.h"
+#include "src/uintegrator.h"
 
 /**
  * Global variables */
 // Sample time can not go lower than 300us
-const uint32_t sampleTimeUs = 500*1000; // desired sample time in us
+const uint32_t sampleTimeUs = 10*1000; // desired sample time in us
 // const float ts = sampleTimeUs * 1e-6; // sample time in seconds
 // Robot configuration
 const float gear = 9.6;
 const float wheelRadius = 0.0315; // (m)
-const float wheelBase = 0.14;
+const float wheelBase = 0.145;
+const float r2m = wheelRadius/gear;
 // pose values
 float distA = 0; // trip distance
-float pose[4];
-float poseVel[2];
+float pose[4] = {0,0,0,0}; // X,Y,Z,H
+float poseVel[2] = {0,0}; // linear and angular velocity
+float xVel = 0;
+float yVel = 0;
 bool velSaturated = false;
+
+UIntegrator TurnrateIntegrator;
+UIntegrator yVelIntegrator;
+UIntegrator xVelIntegrator;
 
 // ////////////////////////////////////////
 // define a structure for log elements
@@ -105,6 +113,8 @@ void printLog()
   Serial.println("% 10  Battery voltage (V)");
   Serial.println("% 11-13 Gyro (x,y,z)(x, tilt, turnrate) (deg/s)");
   Serial.println("% 14-15 Motor current (left, right) (A)");
+  Serial.println("% 16-19 Pose (X,Y,Z,H) (m,m,m,rad)");
+  Serial.println("% 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)");
 
   for (int i = 0; i < logsCnt; i++)
   {
@@ -124,6 +134,12 @@ void printLog()
     Serial.print(" ");    Serial.print(d->gyro[2],2);      // 13 (deg/s)
     Serial.print(" ");    Serial.print(d->motorCurrent[0],2); // 14 (A)
     Serial.print(" ");    Serial.print(d->motorCurrent[1],2); // 15 (A)
+    Serial.print(" ");    Serial.print(d->pose[0],4);      // 16 (m)
+    Serial.print(" ");    Serial.print(d->pose[1],4);      // 17 (m)
+    Serial.print(" ");    Serial.print(d->pose[2],4);      // 18 (m)
+    Serial.print(" ");    Serial.print(d->pose[3],4);      // 19 (rad)
+    Serial.print(" ");    Serial.print(d->poseVel[0],4);   // 20 (m/s)
+    Serial.print(" ");    Serial.print(d->poseVel[1],4);   // 21 (rad/s)
     Serial.println("");
     d++;
   }
@@ -171,6 +187,15 @@ void start()
   // Update of display takes too long for fast sampling
   // so, disable during sequence.
   display.useDisplay = false;
+  pose[0] = 0;
+  pose[1] = 0;
+  pose[2] = 0;
+  pose[3] = 0;
+  poseVel[0] = 0; // linear velocity
+  poseVel[1] = 0; // turnrate
+  xVelIntegrator.reset();
+  yVelIntegrator.reset();
+  TurnrateIntegrator.reset();
 }
 
 void stop(float after)
@@ -410,14 +435,61 @@ void spikeSequence()
   }
 }
 
+void OneStepMeters()
+{ // this function is called at every sample time
+  // and should never wait in a loop.
+  // Update variables as needed and return.
+  bool button;
+  //
+  // this is a state machine
+  // state 0: wait for start button press
+  // other states are part of a sequence
+  switch (state)
+  { // run mission, initial value
+    case 0: // State 0 is just inactive, waiting for the start signal.
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button or robot.missionStart)
+      { // starting by a short time to get zero velocity data to the log
+        // reset for new run
+        start();
+        // Prepare next state
+        desiredValue = 0; // reference value to the controller
+        // to get start the log with no velocity
+        endTime = time_sec + 0.020; // new state to end after 20ms
+        state = 10;
+      }
+      break;
+    case 10: // Waiting for first step (zero velocity to log) to finish.
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 0.33;  // should be in meters/sec
+        endTime = time_sec + 2.98 ; // ~ 3 second
+        state = 100;
+      }
+      break;
+    case 100: // Maintain last step
+      // stop after end time
+      if (time_sec > endTime)
+      { // stop, but continue logging for a while (0.3 sec)
+        stop(0.3); // actually sets state to 999 (i.e. default:)
+      }
+      break;
+    default: // Hold until finished
+      // this state is needed to enable a new start
+      if (time_sec > endTime)
+        finished();
+      break;
+  }
+}
+
+
 
 /**
  * make the control */
 void controlUpdate()
 { // do control during a mission only.
   // called at every tick
-  
-  const float r2m = wheelRadius/gear;
+
   float velRef = desiredValue/r2m; //convert from m/s to rad/s
   //
   // // For a start, the desiredValue is just used as motor voltage
@@ -480,10 +552,36 @@ void updateLog()
     logs[logsCnt].gyro[0] = imu2.gyro[0];
     logs[logsCnt].gyro[1] = imu2.gyro[1];
     logs[logsCnt].gyro[2] = imu2.gyro[2];
+    //pose
+    logs[logsCnt].pose[0] = pose[0];
+    logs[logsCnt].pose[1] = pose[1];
+    logs[logsCnt].pose[2] = pose[2];
+    logs[logsCnt].pose[3] = pose[3];
 
 
     logsCnt++;
   }
+}
+
+void updatePose(){
+  float velLeft = -encoder.motorVelocity[0]*r2m; //m/s
+  float velRight = encoder.motorVelocity[1]*r2m; //m/s
+
+  poseVel[0] = (velLeft + velRight)/2; //linear Vel
+  poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+
+  TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
+  pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
+
+  yVel = sin(pose[3]) * poseVel[0]; // m/s
+  xVel = cos(pose[3]) * poseVel[0]; // m/s
+  yVelIntegrator.tick();
+  xVelIntegrator.tick();
+
+  pose[0] = xVelIntegrator.integrate();//X
+  pose[1] = yVelIntegrator.integrate();//Y
+  pose[2] = 0; //Z
+  
 }
 
 
@@ -500,6 +598,10 @@ void setup()   // INITIALIZATION
   motor.setPWMfrq(0x13000); // 0x13000 = 77824 Hz
   usb.setup();
   display.useDisplay = true;
+
+  TurnrateIntegrator.setup(&poseVel[1], sampleTimeUs);
+  yVelIntegrator.setup(&yVel, sampleTimeUs);
+  xVelIntegrator.setup(&xVel, sampleTimeUs);
 }
 
 /**
@@ -516,11 +618,12 @@ void loop ( void )
       // read sensors
       imu2.tick();
       encoder.tick();
-      // updatePose();
-      
+      updatePose();
+
       // sequenceTwoSteps();
-      sequenceTwoStepsMetersPerSecond();
+      // sequenceTwoStepsMetersPerSecond();
       // spikeSequence();
+      OneStepMeters();
       //
       if (state > 0)
       { // Only if started
