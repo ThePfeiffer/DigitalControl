@@ -9,6 +9,9 @@ class UIntegrator
 private:
     float* valueToIntegrate = nullptr;
     float sampleTime = 0;
+    bool constraintsEnabled = false;
+    float lowerConstraint = 0;
+    float upperConstraint = 0;
 public:
     float prevValue = 0;
     float currValue = 0;
@@ -18,6 +21,8 @@ public:
     float integrate();
     void tick();
     void setup(float* valToIntegrate, float sampleTimeUs);
+    bool setConstraints(float lower, float upper);
+    void clearConstraints();
     void reset();
 };
 

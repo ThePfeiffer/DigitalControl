@@ -6,6 +6,14 @@ UIntegrator integrator;
 float UIntegrator::integrate(){
     float result = sampleTime * (currValue + prevValue) / 2.0f;
     Total = Total + result;
+
+    if (constraintsEnabled){
+        if (Total < lowerConstraint){
+            Total = lowerConstraint;
+        } else if (Total > upperConstraint){
+            Total = upperConstraint;
+        }
+    }
     return Total;
 }
 
@@ -27,8 +35,38 @@ void UIntegrator::setup(float * valToIntegrate, float sampleTimeUs){
     }
 }
 
+bool UIntegrator::setConstraints(float lower, float upper){
+    if (lower > upper){
+        return false;
+    }
+
+    lowerConstraint = lower;
+    upperConstraint = upper;
+    constraintsEnabled = true;
+
+    if (Total < lowerConstraint){
+        Total = lowerConstraint;
+    } else if (Total > upperConstraint){
+        Total = upperConstraint;
+    }
+
+    return true;
+}
+
+void UIntegrator::clearConstraints(){
+    constraintsEnabled = false;
+}
+
 void UIntegrator::reset(){
     Total = 0;
     prevValue = 0;
     currValue = 0;
+    
+    if (constraintsEnabled){
+        if (Total < lowerConstraint){
+            Total = lowerConstraint;
+        } else if (Total > upperConstraint){
+            Total = upperConstraint;
+        }
+    }
 }

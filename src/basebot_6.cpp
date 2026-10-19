@@ -56,10 +56,14 @@ float poseVel[2] = {0,0}; // linear and angular velocity
 float xVel = 0;
 float yVel = 0;
 bool velSaturated = false;
+float P_term_L = 0;
+float P_term_R = 0;
 
 UIntegrator TurnrateIntegrator;
 UIntegrator yVelIntegrator;
 UIntegrator xVelIntegrator;
+UIntegrator CtrlIntegratorLeft;
+UIntegrator CtrlIntegratorRight;
 
 // ////////////////////////////////////////
 // define a structure for log elements
@@ -69,6 +73,7 @@ typedef struct
   int state;
   float desiredValue;
   float desiredHeading;
+  float desiredTurnrate;
   float motorVel[2];
   float motorVolt[2];
   int32_t encoder[2];
@@ -172,7 +177,8 @@ void reset();
 int state = 0;               // actual sequence state
 float endTime = 0;           // for current state
 float desiredValue = 0;      // desired (reference) value send to controller
-float desiredHeading = 0;
+float desiredHeading = 0;    // desired (reference) value send to controller
+float desiredTurnrate = 0;   // desired (reference) value send to controller
 
 void start()
 { // Start timing
@@ -454,6 +460,8 @@ void OneStepMeters()
         start();
         // Prepare next state
         desiredValue = 0; // reference value to the controller
+        desiredTurnrate = 0;
+
         // to get start the log with no velocity
         endTime = time_sec + 0.020; // new state to end after 20ms
         state = 10;
@@ -463,6 +471,8 @@ void OneStepMeters()
       if (time_sec > endTime)
       { // change to next values - drive
         desiredValue = 0.33;  // should be in meters/sec
+        desiredTurnrate = 0;  // should be in rad/s
+
         endTime = time_sec + 2.98 ; // ~ 3 second
         state = 100;
       }
@@ -490,36 +500,59 @@ void controlUpdate()
 { // do control during a mission only.
   // called at every tick
 
-  float velRef = desiredValue/r2m; //convert from m/s to rad/s
-  //
-  // // For a start, the desiredValue is just used as motor voltage
-  // //
-  // // Left motor voltage (-9V to +9V)
-  // motor.motorVoltage[0] = -velRef;
-  // // Right motor voltage (-9V to +9V)
-  // motor.motorVoltage[1] = velRef;
-  // //
+  // reference given in missions
+  float velRef = desiredValue; //m/s /r2m; //convert from m/s to rad/s
+  float turnRef = desiredTurnrate;
+  
+  // adjust references based on the turnRate, convert to rad/s.
+  float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
+  float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
 
-  // P-controller
   // Measured wheel velocity (positive is forward)
   float velLeft = -encoder.motorVelocity[0];
   float velRight = encoder.motorVelocity[1];
 
+  // motor voltage limits(-9V to +9V)
+  const float maxMotorVoltage = 9.0;
+
+  /* Not in use. Needs velRef in rad/s
+  // P-controller
   const float Kp = 0.0135;
 
+  // calculate control error:
   float error_L = velRef-velLeft; 
   float error_R = velRef-velRight;
 
-  // motor voltage (-9V to +9V)
-
-  const float maxMotorVoltage = 9.0;
-
+  // apply motor voltage, constrained to +-9V
   motor.motorVoltage[0] = constrain(-(Kp * error_L), -maxMotorVoltage, maxMotorVoltage);
   motor.motorVoltage[1] = constrain(Kp * error_R,-maxMotorVoltage, maxMotorVoltage);
-
-
+  
+  // // apply motor voltage, not contstrained
   // motor.motorVoltage[0] = Kp*error_L;
   // motor.motorVoltage[1] = Kp*error_R;
+
+  */
+
+  // PI-controller , Velocity
+  const float Kp = 0.0135;
+  const float TauI = 0.033;
+
+  // calculate control error:
+  float error_L = velRefL-velLeft; 
+  float error_R = velRefR-velRight;
+
+  P_term_L = Kp*error_L;
+  P_term_R = Kp*error_R;
+
+  CtrlIntegratorLeft.tick();
+  CtrlIntegratorRight.tick();
+  float I_term_L = 1/TauI * CtrlIntegratorLeft.integrate();
+  float I_term_R = 1/TauI * CtrlIntegratorRight.integrate();
+
+  // apply motor voltage, constrained to +-9V
+  motor.motorVoltage[0] = constrain(-(P_term_L + I_term_L), -maxMotorVoltage, maxMotorVoltage);
+  motor.motorVoltage[1] = constrain(P_term_R + I_term_R, -maxMotorVoltage, maxMotorVoltage);
+  
 
   // in the main loop, there is a motor.tick() that actually send the
   // values to the motor.
@@ -543,6 +576,7 @@ void updateLog()
     // take the initial current readings and add or subtract as needed
     // these values fits Tania: (+0.260A, -0.275A)
     logs[logsCnt].desiredHeading = desiredHeading;
+    logs[logsCnt].desiredTurnrate = desiredTurnrate;
     logs[logsCnt].motorCurrent[0] = -(analogRead(A1) - 2048) * 0.0045 + 0.260;
     logs[logsCnt].motorCurrent[1] =  (analogRead(A0) - 2048) * 0.0045 - 0.275;
     logs[logsCnt].poseVel[0] = poseVel[0];
@@ -602,6 +636,10 @@ void setup()   // INITIALIZATION
   TurnrateIntegrator.setup(&poseVel[1], sampleTimeUs);
   yVelIntegrator.setup(&yVel, sampleTimeUs);
   xVelIntegrator.setup(&xVel, sampleTimeUs);
+  CtrlIntegratorLeft.setup(&P_term_L, sampleTimeUs);
+  CtrlIntegratorRight.setup(&P_term_R, sampleTimeUs);
+  CtrlIntegratorLeft.setConstraints(-8.0f, 8.0f);
+  CtrlIntegratorRight.setConstraints(-8.0f, 8.0f);
 }
 
 /**
