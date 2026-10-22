@@ -1,0 +1,22 @@
+%%
+clc
+clear
+close all;
+
+load('Matlab-files\PI_controller.mat')
+open('Matlab-files\Robot_model_PI_Control_ZOH.slx')
+
+% Sample times for simulation
+% just stable:
+Ts = 0.010;
+
+% wheel base
+B = 0.145;  
+
+%velocity control values
+Kp_v = 0.008;
+tau_v = 0.033;
+
+% turnrate values
+Kp_t = 0.37;
+tau_t = 0.015;
