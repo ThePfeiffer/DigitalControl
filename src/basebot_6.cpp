@@ -59,6 +59,7 @@ bool velSaturated = false;
 float P_term_L_int = 0;
 float P_term_R_int = 0;
 float P_term_T_int = 0;
+float P_term_H_int = 0;
 
 
 UIntegrator TurnrateIntegrator;
@@ -67,6 +68,9 @@ UIntegrator xVelIntegrator;
 UIntegrator CtrlIntegratorLeft;
 UIntegrator CtrlIntegratorRight;
 UIntegrator CtrlIntegratorTurn;
+UIntegrator CtrlIntegratorHead;
+
+bool useHeadingCtrl = false;
 
 // ////////////////////////////////////////
 // define a structure for log elements
@@ -564,6 +568,7 @@ void FinalChallenge()
   // and should never wait in a loop.
   // Update variables as needed and return.
   bool button;
+  float turnRadius = 1;
   //
   // this is a state machine
   // state 0: wait for start button press
@@ -585,31 +590,33 @@ void FinalChallenge()
         state = 10;
       }
       break;
-    case 10: // Waiting for first step (zero velocity to log) to finish.
+    case 10: // Drive straight for 1m
       if (time_sec > endTime)
-      { // change to next values - drive
+      { // change to next values - drive straight for 1 m.
         desiredValue = 1;  // should be in meters/sec
         desiredTurnrate = 0;  // should be in rad/s
+        desiredHeading = 0;
+        // useHeadingCtrl = true;
 
-        endTime = time_sec + 1/desiredValue ; // ~ 1 meter
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
         state = 11;
       }
       break;
-      case 11: // Waiting for first step (zero velocity to log) to finish.
+    case 11: // Turn right to align with circle
       if (time_sec > endTime)
-      { // change to next values - drive
-        float turnRadius = 1;
-        desiredValue = 0;  // should be in meters/sec
-        desiredTurnrate = desiredValue/turnRadius; // rad/s
+      { // change to next values
+        turnRadius = 1;
+        desiredValue = 1;  // should be in meters/sec
+        desiredTurnrate = -desiredValue/turnRadius; // rad/s
 
-        endTime = time_sec + 0.9*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        endTime = time_sec + 0.1*2*M_PI/abs(desiredTurnrate); // ~ 0.1 revolution
         state = 12;
       }
       break;
-      case 12: // Waiting for first step (zero velocity to log) to finish.
+    case 12: // Drive counter clock-wise in circle with 0.5m radius
       if (time_sec > endTime)
       { // change to next values - drive
-        float turnRadius = 1;
+        turnRadius = 0.5;
         desiredValue = desiredValue;  // should be in meters/sec
         desiredTurnrate = desiredValue/turnRadius; // rad/s
 
@@ -617,14 +624,26 @@ void FinalChallenge()
         state = 13;
       }
       break;
-      case 13: // Waiting for first step (zero velocity to log) to finish.
+    case 13: // turn right to align with straight line
       if (time_sec > endTime)
       { // change to next values - drive
-        float turnRadius = 1;
-        desiredValue = desiredValue;  // should be in meters/sec
-        desiredTurnrate = desiredValue/turnRadius; // rad/s
+        turnRadius = 1;
+        desiredValue = 1;  // should be in meters/sec
+        desiredTurnrate = -desiredValue/turnRadius; // rad/s
 
-        endTime = time_sec + 0.9*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        endTime = time_sec + 0.1*2*M_PI/abs(desiredTurnrate); // ~ 0.1 revolution
+        state = 14;
+      }
+      break;
+    case 14: // Drive straight for 1m
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredTurnrate = 0;  // should be in rad/s
+        desiredHeading = M_PI; // rad
+        // useHeadingCtrl = true;
+        
+        endTime = time_sec + 1.5/desiredValue; 
         state = 100;
       }
       break;
@@ -651,15 +670,35 @@ void controlUpdate()
 
   // reference given in missions
   float velRef = desiredValue; //m/s /r2m; //convert from m/s to rad/s
+  float turnRef = desiredTurnrate;
 
-
-
-  // PI-controller , Turnrate
-  const float Kp_t = 5;
-  const float TauI_t = 0.2;
+  if (useHeadingCtrl){
+  // PI-controller, Heading -> turnrate
+  const float Kp_h = 0.35;
+  const float tau_h = 0.02;
 
   // calculate control error:
-  float error_T = desiredTurnrate-poseVel[1]; // desired - current
+  float error_H = desiredHeading-pose[3]; // desired - current
+
+  // get P-term by multiplying with Kp
+  float P_term_H = Kp_h*error_H;
+
+  // Calculate I term
+  P_term_H_int = P_term_H * 1/tau_h;
+  float I_term_H = CtrlIntegratorHead.integrate();
+
+  // add sum
+  float headRef = P_term_H + I_term_H;
+
+  turnRef = headRef;
+  }
+
+  // PI-controller , Turnrate
+  const float Kp_t = 0.35;
+  const float TauI_t = 0.02;
+
+  // calculate control error:
+  float error_T = turnRef-poseVel[1]; // desired - current
 
   // get P-term by multiplying with Kp
   float P_term_T = Kp_t*error_T;
@@ -707,6 +746,10 @@ void controlUpdate()
   // PI-controller , Velocity
   const float Kp = 0.0135;
   const float TauI = 0.033;
+
+  //
+  const float Kp_v = 0.0075;
+  const float tau_v = 0.035;
 
   // calculate control error:
   float error_L = velRefL-velLeft; 
@@ -823,6 +866,9 @@ void setup()   // INITIALIZATION
 
   CtrlIntegratorTurn.setup(&P_term_T_int, sampleTimeUs);
   CtrlIntegratorTurn.setConstraints(-2.0f, 2.0f);
+
+  CtrlIntegratorHead.setup(&P_term_H_int, sampleTimeUs);
+  CtrlIntegratorHead.setConstraints(-2.0f, 2.0f);
 }
 
 /**
