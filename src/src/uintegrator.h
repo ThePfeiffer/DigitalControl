@@ -19,7 +19,7 @@ public:
     float Total = 0;
 
     float integrate();
-    void tick();
+    // void tick();
     void setup(float* valToIntegrate, float sampleTimeUs);
     bool setConstraints(float lower, float upper);
     void clearConstraints();

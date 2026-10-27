@@ -24,10 +24,16 @@ Ts = 0.010;
 % 14-15 Motor current (left, right) (A)
 % 16-19 Pose (X,Y,Z,H) (m,m,m,rad)
 % 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)
+% 22    desired turnrate (rad/s)
+
 
 close all;
 % One step, 0.33 for 3s
-dd = load('logs\device-monitor-261008-114124_w6_RobotMovement.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261021-081706.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261021-080422_w6_PI_straight.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261021-105057_PI_straight.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261021-111340.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-261021-113816.log'); % use the filename and directory of your logfile.
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3))
@@ -37,9 +43,12 @@ plot(dd(:,1), dd(:,21)) % vel angular
 plot(dd(:,1), dd(:, 16)) % x
 plot(dd(:,1), dd(:, 17)) % y
 plot(dd(:,1), dd(:, 19)) % h
+plot(dd(:,1), dd(:, 22)) % h
 hold off
 grid on
-legend('desired','velLeft (m/s)', 'vel(m/s)', 'turnrate (rad/s)', 'x (m)', 'y(m)', 'h (rad)')
+legend('desired','velLeft (m/s)', 'vel(m/s)', 'turnrate (rad/s)', 'x (m)', 'y(m)', 'h (rad)', 'turnRef')
+% legend('linvel','turnref')
+
 xlabel('Time (sec)')
 title('One Step')
 xlim([dd(1, 1), dd(end, 1)])
@@ -50,8 +59,8 @@ grid on
 xlabel('X')
 ylabel('Y')
 title('pose X, Y')
-xlim([-0.2, 0.3])
-ylim([-0.2, 0.3])
+xlim([-1, 1.1])
+ylim([-1, 1])
 
 
 
