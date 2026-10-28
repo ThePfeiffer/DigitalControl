@@ -44,9 +44,10 @@ plot(dd(:,1), dd(:, 16)) % x
 plot(dd(:,1), dd(:, 17)) % y
 plot(dd(:,1), dd(:, 19)) % h
 plot(dd(:,1), dd(:, 22)) % h
+plot(dd(:,1), dd(:, 13)/180 * pi) % h
 hold off
 grid on
-legend('desired','velLeft (m/s)', 'vel(m/s)', 'turnrate (rad/s)', 'x (m)', 'y(m)', 'h (rad)', 'turnRef')
+legend('desired','velLeft (m/s)', 'vel(m/s)', 'turnrate (rad/s)', 'x (m)', 'y(m)', 'h (rad)', 'turnRef', 'gyro turn')
 % legend('linvel','turnref')
 
 xlabel('Time (sec)')

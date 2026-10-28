@@ -38,6 +38,7 @@ void printLog();
 #include "src/uimu2.h"
 #include "src/uencoder.h"
 #include "src/uintegrator.h"
+#include "src/udifferentiator.h"
 
 /**
  * Global variables */
@@ -60,6 +61,7 @@ float P_term_L_int = 0;
 float P_term_R_int = 0;
 float P_term_T_int = 0;
 float P_term_H_int = 0;
+float P_term_H_diff = 0;
 
 
 UIntegrator TurnrateIntegrator;
@@ -69,6 +71,7 @@ UIntegrator CtrlIntegratorLeft;
 UIntegrator CtrlIntegratorRight;
 UIntegrator CtrlIntegratorTurn;
 UIntegrator CtrlIntegratorHead;
+UDifferentiator CtrlDifferentiatorHead;
 
 bool useHeadingCtrl = false;
 
@@ -211,6 +214,13 @@ void start()
   xVelIntegrator.reset();
   yVelIntegrator.reset();
   TurnrateIntegrator.reset();
+  CtrlIntegratorHead.reset();
+  CtrlIntegratorLeft.reset();
+  CtrlIntegratorRight.reset();
+  CtrlIntegratorTurn.reset();
+  CtrlDifferentiatorHead.reset();
+  
+  useHeadingCtrl = false;
 }
 
 void stop(float after)
@@ -662,6 +672,143 @@ void FinalChallenge()
   }
 }
 
+void Square()
+{ // this function is called at every sample time
+  // and should never wait in a loop.
+  // Update variables as needed and return.
+  bool button;
+  // float turnRadius = 1;
+  //
+  // this is a state machine
+  // state 0: wait for start button press
+  // other states are part of a sequence
+  switch (state)
+  { // run mission, initial value
+    case 0: // State 0 is just inactive, waiting for the start signal.
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button or robot.missionStart)
+      { // starting by a short time to get zero velocity data to the log
+        // reset for new run
+        start();
+        // Prepare next state
+        desiredValue = 0; // reference value to the controller
+        desiredHeading = 0;
+        useHeadingCtrl = true;
+
+        // to get start the log with no velocity
+        endTime = time_sec + 0.020; // new state to end after 20ms
+        state = 10;
+      }
+      break;
+    case 10: // Drive straight for 1m
+      if (time_sec > endTime)
+      { // change to next values - drive straight for 1 m.
+        
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
+        state = 11;
+      }
+      break;
+    case 11: // do left turn
+      if (time_sec > endTime)
+      { // change to next values
+        
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 90 / 180 * M_PI; // rad/s
+
+        endTime = time_sec + 1;
+        state = 12;
+      }
+      break;
+    case 12: 
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
+        state = 13;
+      }
+      break;
+    case 13: // turn right to align with straight line
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 90 / 180 * M_PI; // rad/s
+
+        endTime = time_sec + 1;
+        state = 14;
+      }
+      break;
+    case 14: // Drive straight for 1m
+      if (time_sec > endTime)
+      { // change to next values - drive straight for 1 m.
+        
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
+        state = 15;
+      }
+      break;
+    case 15: // do left turn
+      if (time_sec > endTime)
+      { // change to next values
+        
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 90 / 180 * M_PI; // rad/s
+
+        endTime = time_sec + 1;
+        state = 16;
+      }
+      break;
+    case 16: 
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
+        state = 17;
+      }
+      break;
+    case 17: // turn right to align with straight line
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 90 / 180 * M_PI; // rad/s
+
+        endTime = time_sec + 1;
+        state = 18;
+      }
+      break;
+    case 18: 
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredValue = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        
+        endTime = time_sec + 1/desiredValue; // ~ 1 meter
+        state = 100;
+      }
+      break;
+    case 100: // Maintain last step
+      // stop after end time
+      if (time_sec > endTime)
+      { // stop, but continue logging for a while (0.3 sec)
+        stop(0.3); // actually sets state to 999 (i.e. default:)
+      }
+      break;
+    default: // Hold until finished
+      // this state is needed to enable a new start
+      if (time_sec > endTime)
+        finished();
+      break;
+  }
+}
+
 /**
  * make the control */
 void controlUpdate()
@@ -673,9 +820,11 @@ void controlUpdate()
   float turnRef = desiredTurnrate;
 
   if (useHeadingCtrl){
-  // PI-controller, Heading -> turnrate
+  // PI-controller, Heading -> motor velocity.
   const float Kp_h = 0.35;
   const float tau_h = 0.02;
+  const float alpha_h = 0.01;
+  const float taud_h = 0.1;
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -683,16 +832,21 @@ void controlUpdate()
   // get P-term by multiplying with Kp
   float P_term_H = Kp_h*error_H;
 
-  // Calculate I term
-  P_term_H_int = P_term_H * 1/tau_h;
-  float I_term_H = CtrlIntegratorHead.integrate();
+  // Calculate Lead term
+  float Lead_term_H = (taud_h * CtrlDifferentiatorHead.differentiate() + 1)/ (alpha_h*taud_h * CtrlDifferentiatorHead.differentiate() + 1);
+  
+  // // Calculate I term
+  // P_term_H_int = P_term_H * 1/tau_h;
+  // float I_term_H = CtrlIntegratorHead.integrate();
 
   // add sum
-  float headRef = P_term_H + I_term_H;
+  // float headRef = P_term_H + I_term_H;
+  float headRef = P_term_H + Lead_term_H;
 
   turnRef = headRef;
   }
-
+  else
+  { // use turnrate controller.
   // PI-controller , Turnrate
   const float Kp_t = 0.35;
   const float TauI_t = 0.02;
@@ -708,9 +862,9 @@ void controlUpdate()
   float I_term_T = CtrlIntegratorTurn.integrate();
 
   // add sum
-  float turnRef = P_term_T + I_term_T;
-
-
+  turnRef = P_term_T + I_term_T;
+  }
+ 
   
 
   // adjust references based on the turnRate, convert to rad/s.
@@ -744,8 +898,8 @@ void controlUpdate()
 
 
   // PI-controller , Velocity
-  const float Kp = 0.0135;
-  const float TauI = 0.033;
+  // const float Kp = 0.0135;
+  // const float TauI = 0.033;
 
   //
   const float Kp_v = 0.0075;
@@ -756,16 +910,16 @@ void controlUpdate()
   float error_R = velRefR-velRight;
 
   // get P-term by multiplying with Kp
-  float P_term_L = Kp*error_L;
-  float P_term_R = Kp*error_R;
+  float P_term_L = Kp_v*error_L;
+  float P_term_R = Kp_v*error_R;
 
   // update integtrators with new P_terms
   // CtrlIntegratorLeft.tick();
   // CtrlIntegratorRight.tick();
 
   // get I term
-  P_term_L_int = P_term_L * 1/TauI;
-  P_term_R_int = P_term_R * 1/TauI;
+  P_term_L_int = P_term_L * 1/tau_v;
+  P_term_R_int = P_term_R * 1/tau_v;
 
   float I_term_L = CtrlIntegratorLeft.integrate();
   float I_term_R = CtrlIntegratorRight.integrate();
@@ -824,7 +978,8 @@ void updatePose(){
   float velRight = encoder.motorVelocity[1]*r2m; //m/s
 
   poseVel[0] = (velLeft + velRight)/2; //linear Vel
-  poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  poseVel[1] = imu2.gyro[2];
 
   // TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
@@ -869,12 +1024,14 @@ void setup()   // INITIALIZATION
 
   CtrlIntegratorHead.setup(&P_term_H_int, sampleTimeUs);
   CtrlIntegratorHead.setConstraints(-2.0f, 2.0f);
+
+  CtrlDifferentiatorHead.setup(&P_term_H_diff, sampleTimeUs);
 }
 
 /**
 * Main loop
 * */
-void loop ( void )
+void loop( void )
 { // init sample time
   while ( true )
   { // main loop
