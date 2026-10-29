@@ -82,7 +82,7 @@ typedef struct
 {
   float time;
   int state;
-  float desiredValue;
+  float desiredVelocity;
   float desiredHeading;
   float desiredTurnrate;
   float motorVel[2];
@@ -138,7 +138,7 @@ void printLog()
     // Serial.print(" ");
     Serial.print(d->time,4);    // 1
     Serial.print(" ");    Serial.print(d->state);          // 2
-    Serial.print(" ");    Serial.print(d->desiredValue,2); // 3
+    Serial.print(" ");    Serial.print(d->desiredVelocity,2); // 3
     Serial.print(" ");    Serial.print(d->motorVolt[0],2); // 4 (V)
     Serial.print(" ");    Serial.print(d->motorVolt[1],2); // 5 (V)
     Serial.print(" ");    Serial.print(d->encoder[0]);     // 6
@@ -189,7 +189,7 @@ void reset();
  * Global variables for state machine */
 int state = 0;               // actual sequence state
 float endTime = 0;           // for current state
-float desiredValue = 0;      // desired (reference) value send to controller
+float desiredVelocity = 0;      // desired (reference) value send to controller
 float desiredHeading = 0;    // desired (reference) value send to controller
 float desiredTurnrate = 0;   // desired (reference) value send to controller
 
@@ -227,7 +227,7 @@ void start()
 void stop(float after)
 { // stop, but allow continued logging for a while
   state = 2;
-  desiredValue = 0;
+  desiredVelocity = 0;
   // end log after an additional short time
   endTime = time_sec + after;
 }
@@ -254,15 +254,15 @@ void controlUpdate()
   // called at every tick
 
   // reference given in missions
-  float velRef = desiredValue; //m/s /r2m; //convert from m/s to rad/s
+  float velRef = desiredVelocity; //m/s /r2m; //convert from m/s to rad/s
   float turnRef = desiredTurnrate;
 
   if (useHeadingCtrl){
   // PI-controller, Heading -> motor velocity.
-  const float Kp_h = 0.35;
+  const float Kp_h = 15.385033175552422;
   // const float tau_h = 0.02;
-  const float alpha_h = 0.01;
-  const float taud_h = 0.1;
+  const float alpha_h = 0.184617862931593;
+  const float taud_h = 0.095210088513052;
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -375,7 +375,7 @@ void updateLog()
   { // save data for this sample into dataLog structure
     logs[logsCnt].time = time_sec;
     logs[logsCnt].state = state;
-    logs[logsCnt].desiredValue = desiredValue;
+    logs[logsCnt].desiredVelocity = desiredVelocity;
     logs[logsCnt].motorVolt[0] = -motor.motorVoltage[0]; // The left motor runs backwards, therefore the sign.
     logs[logsCnt].motorVolt[1] = motor.motorVoltage[1];
     logs[logsCnt].encoder[0] = -encoder.encoder[0];
@@ -484,7 +484,8 @@ void loop( void )
       // sequenceTwoStepsMetersPerSecond();
       // spikeSequence();
       // OneStepMeters();
-      TwoStepMeters();
+      // TwoStepMeters();
+      Square();
       //
       if (state > 0)
       { // Only if started

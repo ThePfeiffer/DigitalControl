@@ -6,7 +6,7 @@
 extern int state;
 extern float endTime;
 extern float time_sec;
-extern float desiredValue;
+extern float desiredVelocity;
 extern float desiredTurnrate;
 extern float desiredHeading;
 extern bool useHeadingCtrl;
