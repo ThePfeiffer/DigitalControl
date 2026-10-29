@@ -259,10 +259,10 @@ void controlUpdate()
 
   if (useHeadingCtrl){
   // PI-controller, Heading -> motor velocity.
-  const float Kp_h = 15.385033175552422;
+  const float Kp_h = 3.7154;
   // const float tau_h = 0.02;
-  const float alpha_h = 0.184617862931593;
-  const float taud_h = 0.095210088513052;
+  const float alpha_h = 0.6824;
+  const float taud_h = 0.2751;
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -303,6 +303,7 @@ void controlUpdate()
   turnRef = P_term_T + I_term_T;
   }
  
+  
   // adjust references based on the turnRate, convert to rad/s.
   float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
   float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
