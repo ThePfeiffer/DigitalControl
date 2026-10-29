@@ -44,7 +44,7 @@ hold off
 bode(Gheading, w)
 grid on
 %% Make P-Lead Heading controller
-tr = 0.09; % rise time
+tr = 0.5; % rise time
 gamma_M = 90; % phase margin
 tau = tr/2.2; % time constant
 wc = 1/tau; % cross-over frequency
