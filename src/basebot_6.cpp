@@ -157,13 +157,55 @@ void printLog()
     Serial.print(" ");    Serial.print(d->pose[3],4);      // 19 (rad)
     Serial.print(" ");    Serial.print(d->poseVel[0],4);   // 20 (m/s)
     Serial.print(" ");    Serial.print(d->poseVel[1],4);   // 21 (rad/s)
-    Serial.print(" ");    Serial.print(d->desiredTurnrate, 2); //22 (rad/s)
+    Serial.print(" ");    Serial.print(d->desiredTurnrate, 2);  //22 (rad/s)
+    Serial.print(" ");    Serial.print(d->desiredHeading, 2);   //23 (rad)
     Serial.println("");
     d++;
   }
   Serial.print("% sent ");
   Serial.print(logsCnt);
   Serial.println(" log lines");
+}
+
+
+void updateLog()
+{ // step response mode
+  if (state > 0 and logsCnt < logsMax)
+  { // save data for this sample into dataLog structure
+    logs[logsCnt].time = time_sec;
+    logs[logsCnt].state = state;
+    logs[logsCnt].desiredVelocity = desiredVelocity;
+    logs[logsCnt].motorVolt[0] = -motor.motorVoltage[0]; // The left motor runs backwards, therefore the sign.
+    logs[logsCnt].motorVolt[1] = motor.motorVoltage[1];
+    logs[logsCnt].encoder[0] = -encoder.encoder[0];
+    logs[logsCnt].encoder[1] = encoder.encoder[1];
+    logs[logsCnt].motorVel[0] = -encoder.motorVelocity[0];
+    logs[logsCnt].motorVel[1] = encoder.motorVelocity[1];
+    logs[logsCnt].battery = robot.batteryVoltage;
+    // the last part is offset of current measurement (in Amps)
+    // take the initial current readings and add or subtract as needed
+    // these values fits Tania: (+0.260A, -0.275A)
+    logs[logsCnt].desiredHeading = desiredHeading;
+    logs[logsCnt].desiredTurnrate = desiredTurnrate;
+
+    logs[logsCnt].motorCurrent[0] = -(analogRead(A1) - 2048) * 0.0045 + 0.260;
+    logs[logsCnt].motorCurrent[1] =  (analogRead(A0) - 2048) * 0.0045 - 0.275;
+    logs[logsCnt].poseVel[0] = poseVel[0];
+    logs[logsCnt].poseVel[1] = poseVel[1];
+    // add more items as needed, NB! also the the struct definition at top.
+    // Gyro
+    logs[logsCnt].gyro[0] = imu2.gyro[0];
+    logs[logsCnt].gyro[1] = imu2.gyro[1];
+    logs[logsCnt].gyro[2] = imu2.gyro[2];
+    //pose
+    logs[logsCnt].pose[0] = pose[0];
+    logs[logsCnt].pose[1] = pose[1];
+    logs[logsCnt].pose[2] = pose[2];
+    logs[logsCnt].pose[3] = pose[3];
+
+
+    logsCnt++;
+  }
 }
 
 // ////////////////////////////////////////
@@ -279,7 +321,7 @@ void controlUpdate()
 
   // add sum
   // float headRef = P_term_H + I_term_H;
-  float headRef = P_term_H + Lead_term_H;
+  float headRef = P_term_H * Lead_term_H;
 
   turnRef = headRef;
   }
@@ -302,8 +344,8 @@ void controlUpdate()
   // add sum
   turnRef = P_term_T + I_term_T;
   }
- 
-  
+
+
   // adjust references based on the turnRate, convert to rad/s.
   float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
   float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
@@ -370,53 +412,13 @@ void controlUpdate()
   // values to the motor.
 }
 
-void updateLog()
-{ // step response mode
-  if (state > 0 and logsCnt < logsMax)
-  { // save data for this sample into dataLog structure
-    logs[logsCnt].time = time_sec;
-    logs[logsCnt].state = state;
-    logs[logsCnt].desiredVelocity = desiredVelocity;
-    logs[logsCnt].motorVolt[0] = -motor.motorVoltage[0]; // The left motor runs backwards, therefore the sign.
-    logs[logsCnt].motorVolt[1] = motor.motorVoltage[1];
-    logs[logsCnt].encoder[0] = -encoder.encoder[0];
-    logs[logsCnt].encoder[1] = encoder.encoder[1];
-    logs[logsCnt].motorVel[0] = -encoder.motorVelocity[0];
-    logs[logsCnt].motorVel[1] = encoder.motorVelocity[1];
-    logs[logsCnt].battery = robot.batteryVoltage;
-    // the last part is offset of current measurement (in Amps)
-    // take the initial current readings and add or subtract as needed
-    // these values fits Tania: (+0.260A, -0.275A)
-    logs[logsCnt].desiredHeading = desiredHeading;
-    logs[logsCnt].desiredTurnrate = desiredTurnrate;
-
-    logs[logsCnt].motorCurrent[0] = -(analogRead(A1) - 2048) * 0.0045 + 0.260;
-    logs[logsCnt].motorCurrent[1] =  (analogRead(A0) - 2048) * 0.0045 - 0.275;
-    logs[logsCnt].poseVel[0] = poseVel[0];
-    logs[logsCnt].poseVel[1] = poseVel[1];
-    // add more items as needed, NB! also the the struct definition at top.
-    // Gyro
-    logs[logsCnt].gyro[0] = imu2.gyro[0];
-    logs[logsCnt].gyro[1] = imu2.gyro[1];
-    logs[logsCnt].gyro[2] = imu2.gyro[2];
-    //pose
-    logs[logsCnt].pose[0] = pose[0];
-    logs[logsCnt].pose[1] = pose[1];
-    logs[logsCnt].pose[2] = pose[2];
-    logs[logsCnt].pose[3] = pose[3];
-
-
-    logsCnt++;
-  }
-}
-
 void updatePose(){
   float velLeft = -encoder.motorVelocity[0]*r2m; //m/s
   float velRight = encoder.motorVelocity[1]*r2m; //m/s
 
   poseVel[0] = (velLeft + velRight)/2; //linear Vel
   // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
-  poseVel[1] = imu2.gyro[2];
+  poseVel[1] = imu2.gyro[2] / 180.0 * M_PI; // turnrate rad/s
 
   // TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad

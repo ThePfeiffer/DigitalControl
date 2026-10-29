@@ -459,7 +459,7 @@ void Square()
       {
         desiredVelocity = 0.5;
 
-        endTime = time_sec + 0.5 / desiredVelocity;
+        endTime = time_sec + 0.3 / desiredVelocity; // side is 0.5m
         state = 11;
       }
       break;
@@ -469,7 +469,7 @@ void Square()
       {
         sideCount++;
 
-        if (sideCount >= 4)
+        if (sideCount >= 5)
         {
           // The square is complete.
           desiredVelocity = 0;
@@ -482,9 +482,11 @@ void Square()
           desiredHeading += M_PI / 2.0f;
 
           desiredVelocity = 0.5;
-          endTime = time_sec + 1.0;
+          endTime = time_sec + 0.1;
           state = 10;
         }
+
+        
       }
       break;
 

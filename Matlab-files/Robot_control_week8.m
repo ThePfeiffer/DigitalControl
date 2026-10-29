@@ -1,0 +1,122 @@
+%%
+clc
+clear
+close all;
+
+load('Matlab-files\PI_controller.mat')
+
+% Sample times for simulation
+% just stable:
+Ts = 0.010;
+
+% wheel base
+B = 0.145;  
+
+%velocity controller values
+Kp_v = 0.0075;
+tau_v = 0.035;
+
+% heading controller values (random - they are calculated later)
+Kp_h = 3.7;
+alpha = 0.7;
+td = 0.2;
+CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of heading controller
+
+%% estimate turn model transfer function
+%
+model = 'Robot_model_Heading_control';
+load_system(model);
+open_system(model);
+%
+UseZOH = false;
+% define points in model
+ios(1) = linio(strcat(model,'/Uh'),1,'openinput');
+ios(2) = linio(strcat(model, '/Robot model'),3,'openoutput');
+% attach to model
+setlinio(model,ios);
+% Use the snapshot time(s) 0 seconds
+op = [1.0];
+% Linearize the model
+sys = linearize(model,ios,op);
+%% get transfer function
+[num,den] = ss2tf(sys.A, sys.B, sys.C, sys.D);
+Gheading = minreal(tf(num, den));
+w = logspace(0,2,1000);
+% h = figure(220);
+% hold off
+% bode(Gheading, w)
+% grid on
+%% Make P-Lead Heading controller
+tr = 0.5; % rise time
+gamma_M = 90; % phase margin
+tau = tr/2.2; % time constant
+wc = 1/tau; % cross-over frequency
+
+[mag, phase] = bode(Gheading, wc);
+phase = phase(:);
+
+syms a % get alpha for Lead term
+a = double(solve(-pi + deg2rad(gamma_M) == deg2rad(phase) + asin((1-a)/(1+a)), a));
+alpha = a
+
+td = 1/(wc*sqrt(alpha)) % get Lead-time constant from Alpha
+
+CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of heading controller
+
+% Evaluate the open-loop transfer function at s = j*wc
+L_jwc = evalfr(CD_Head * Gheading, 1j * wc);
+
+% Compute the proportional gain K_P
+Kp_h = 1 / abs(L_jwc)
+
+UseZOH = true;
+
+%% Plot robot movement
+
+% 1 time (sec)
+% 2 state
+% 3   Desired value
+% 4-5 motor voltage (left,right) (V)
+% 6-7 Encoder count (left, right)
+% 8-9 motor vel (left, right) (rad/s)
+% 10  Battery voltage (V)
+% 11-13 Gyro (x,y,z)(x, tilt, turnrate) (deg/s)
+% 14-15 Motor current (left, right) (A)
+% 16-19 Pose (X,Y,Z,H) (m,m,m,rad)
+% 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)
+% 22    desired turnrate (rad/s)
+% 23    desired heading (rad)
+
+
+close all;
+% Square
+dd = load('logs\device-monitor-261029-115208.log'); % use the filename and directory of your logfile.
+h = figure;
+hold on
+plot(dd(:,1), dd(:, 3)) % vel ref
+plot(dd(:,1), dd(:, 23)) % heading ref
+plot(dd(:,1), dd(:,20)) % vel linear
+plot(dd(:,1), dd(:,21)) % turnrate
+plot(dd(:,1), dd(:, 19)) % heading
+% plot(dd(:,1), dd(:, 22)) % turnrate ref
+
+hold off
+grid on
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate (rad/s)', 'heading (rad)')
+
+xlabel('Time (sec)')
+title('Square')
+xlim([dd(1, 1), dd(end, 1)])
+
+h = figure;
+plot(dd(:,16), dd(:, 17)) % x, y
+grid on
+xlabel('X')
+ylabel('Y')
+title('pose X, Y')
+% xlim([-0.6, 0.8])
+% ylim([-0.2, 1.4])
+
+
+
+
