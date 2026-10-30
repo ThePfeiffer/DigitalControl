@@ -47,7 +47,7 @@ w = logspace(0,2,1000);
 % bode(Gheading, w)
 % grid on
 %% Make P-Lead Heading controller
-tr = 0.5; % rise time
+tr = 0.4; % rise time
 gamma_M = 90; % phase margin
 tau = tr/2.2; % time constant
 wc = 1/tau; % cross-over frequency
@@ -70,6 +70,39 @@ L_jwc = evalfr(CD_Head * Gheading, 1j * wc);
 Kp_h = 1 / abs(L_jwc)
 
 UseZOH = true;
+useI = false;
+
+Ts < alpha*td
+
+%%
+tr = 0.2;
+gamma_M = 90;
+tau = tr/2.2;
+N_i = 1;
+
+wc = 1/tau;
+
+[mag, phase] = bode(Gheading, wc);
+phase = phase(:);
+
+syms a
+a = double(solve(-pi + deg2rad(gamma_M) == deg2rad(phase) - atan(1/N_i) + asin((1-a)/(1+a)), a));
+alpha = a
+
+ti = N_i/wc
+td = 1/(wc*sqrt(alpha))
+
+CI_Head = (tf([ti,1],[ti,0]));
+CD_Head = (tf([td, 1],[alpha*td, 1]));
+
+% Evaluate the open-loop transfer function at s = j*wc
+L_jwc = evalfr(CI_Head * CD_Head * Gheading, 1j * wc);
+
+% Compute the proportional gain K_P
+Kp_h = 1 / abs(L_jwc)
+
+UseZOH = true;
+useI = true;
 
 %% Plot robot movement
 
@@ -90,7 +123,7 @@ UseZOH = true;
 
 close all;
 % Square
-dd = load('logs\device-monitor-261029-115208.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-261030-092436.log'); % use the filename and directory of your logfile.
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3)) % vel ref

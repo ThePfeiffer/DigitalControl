@@ -63,6 +63,8 @@ float P_term_R_int = 0;
 float P_term_T_int = 0;
 float P_term_H_int = 0;
 float P_term_H_diff = 0;
+float prevError_H = 0;
+float prevLead_H = 0;
 
 
 UIntegrator TurnrateIntegrator;
@@ -264,6 +266,8 @@ void start()
   CtrlDifferentiatorHead.reset();
   
   useHeadingCtrl = false;
+  prevError_H = 0;
+  prevLead_H = 0;
 }
 
 void stop(float after)
@@ -301,19 +305,31 @@ void controlUpdate()
 
   if (useHeadingCtrl){
   // PI-controller, Heading -> motor velocity.
-  const float Kp_h = 3.7154;
+  // const float Kp_h = 3.7154;
+  const float Kp_h = 4.0;
   // const float tau_h = 0.02;
-  const float alpha_h = 0.6824;
-  const float taud_h = 0.2751;
+  // const float alpha_h = 0.6824;
+  const float alpha_h = 0.5;
+  // const float taud_h = 0.2751;
+  const float taud_h = 0.2;
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
+  
+  float frac1 = 2*alpha_h*taud_h/(sampleTimeUs*1e-6);
+  float frac2 = 2*taud_h/(sampleTimeUs*1e-6);
+  // apply tustins method
+  float a1 = (1-frac1)/(1+frac1);
+  float b0 = (1+frac2)/(1 + frac1);
+  float b1 = (1-frac2)/(1 + frac1);
+  
+  float Lead_term_H = -a1*prevLead_H + b0*error_H + b1*prevError_H;
 
-  // get P-term by multiplying with Kp
-  float P_term_H = Kp_h*error_H;
+  // // get P-term by multiplying with Kp
+  // float P_term_H = Kp_h*error_H;
 
-  // Calculate Lead term
-  float Lead_term_H = (taud_h * CtrlDifferentiatorHead.differentiate() + 1)/ (alpha_h*taud_h * CtrlDifferentiatorHead.differentiate() + 1);
+  // // Calculate Lead term
+  // float Lead_term_H = (taud_h * CtrlDifferentiatorHead.differentiate() + 1)/ (alpha_h*taud_h * CtrlDifferentiatorHead.differentiate() + 1);
   
   // // Calculate I term
   // P_term_H_int = P_term_H * 1/tau_h;
@@ -321,9 +337,13 @@ void controlUpdate()
 
   // add sum
   // float headRef = P_term_H + I_term_H;
-  float headRef = P_term_H * Lead_term_H;
+  float headRef = Kp_h * Lead_term_H;
 
   turnRef = headRef;
+
+  prevError_H = error_H;
+  prevLead_H = Lead_term_H;
+
   }
   else
   { // use turnrate controller.
