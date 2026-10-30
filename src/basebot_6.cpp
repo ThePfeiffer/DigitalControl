@@ -38,11 +38,13 @@ void printLog();
 #include "src/uimu2.h"
 #include "src/uencoder.h"
 #include "src/uintegrator.h"
+#include "src/udifferentiator.h"
+#include "src/umissions.h"
 
 /**
  * Global variables */
 // Sample time can not go lower than 300us
-const uint32_t sampleTimeUs = 10*1000; // desired sample time in us
+const uint32_t sampleTimeUs = 10*1000; // desired sample time in us // 10ms = 0.010s
 // const float ts = sampleTimeUs * 1e-6; // sample time in seconds
 // Robot configuration
 const float gear = 9.6;
@@ -56,14 +58,25 @@ float poseVel[2] = {0,0}; // linear and angular velocity
 float xVel = 0;
 float yVel = 0;
 bool velSaturated = false;
-float P_term_L = 0;
-float P_term_R = 0;
+float P_term_L_int = 0;
+float P_term_R_int = 0;
+float P_term_T_int = 0;
+float P_term_H_int = 0;
+float P_term_H_diff = 0;
+float prevError_H = 0;
+float prevLead_H = 0;
+
 
 UIntegrator TurnrateIntegrator;
 UIntegrator yVelIntegrator;
 UIntegrator xVelIntegrator;
 UIntegrator CtrlIntegratorLeft;
 UIntegrator CtrlIntegratorRight;
+UIntegrator CtrlIntegratorTurn;
+UIntegrator CtrlIntegratorHead;
+UDifferentiator CtrlDifferentiatorHead;
+
+bool useHeadingCtrl = false;
 
 // ////////////////////////////////////////
 // define a structure for log elements
@@ -71,7 +84,7 @@ typedef struct
 {
   float time;
   int state;
-  float desiredValue;
+  float desiredVelocity;
   float desiredHeading;
   float desiredTurnrate;
   float motorVel[2];
@@ -120,13 +133,14 @@ void printLog()
   Serial.println("% 14-15 Motor current (left, right) (A)");
   Serial.println("% 16-19 Pose (X,Y,Z,H) (m,m,m,rad)");
   Serial.println("% 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)");
+  Serial.println("% 22  Desired turnrate (rad/s)");
 
   for (int i = 0; i < logsCnt; i++)
   {
     // Serial.print(" ");
     Serial.print(d->time,4);    // 1
     Serial.print(" ");    Serial.print(d->state);          // 2
-    Serial.print(" ");    Serial.print(d->desiredValue,2); // 3
+    Serial.print(" ");    Serial.print(d->desiredVelocity,2); // 3
     Serial.print(" ");    Serial.print(d->motorVolt[0],2); // 4 (V)
     Serial.print(" ");    Serial.print(d->motorVolt[1],2); // 5 (V)
     Serial.print(" ");    Serial.print(d->encoder[0]);     // 6
@@ -145,12 +159,55 @@ void printLog()
     Serial.print(" ");    Serial.print(d->pose[3],4);      // 19 (rad)
     Serial.print(" ");    Serial.print(d->poseVel[0],4);   // 20 (m/s)
     Serial.print(" ");    Serial.print(d->poseVel[1],4);   // 21 (rad/s)
+    Serial.print(" ");    Serial.print(d->desiredTurnrate, 2);  //22 (rad/s)
+    Serial.print(" ");    Serial.print(d->desiredHeading, 2);   //23 (rad)
     Serial.println("");
     d++;
   }
   Serial.print("% sent ");
   Serial.print(logsCnt);
   Serial.println(" log lines");
+}
+
+
+void updateLog()
+{ // step response mode
+  if (state > 0 and logsCnt < logsMax)
+  { // save data for this sample into dataLog structure
+    logs[logsCnt].time = time_sec;
+    logs[logsCnt].state = state;
+    logs[logsCnt].desiredVelocity = desiredVelocity;
+    logs[logsCnt].motorVolt[0] = -motor.motorVoltage[0]; // The left motor runs backwards, therefore the sign.
+    logs[logsCnt].motorVolt[1] = motor.motorVoltage[1];
+    logs[logsCnt].encoder[0] = -encoder.encoder[0];
+    logs[logsCnt].encoder[1] = encoder.encoder[1];
+    logs[logsCnt].motorVel[0] = -encoder.motorVelocity[0];
+    logs[logsCnt].motorVel[1] = encoder.motorVelocity[1];
+    logs[logsCnt].battery = robot.batteryVoltage;
+    // the last part is offset of current measurement (in Amps)
+    // take the initial current readings and add or subtract as needed
+    // these values fits Tania: (+0.260A, -0.275A)
+    logs[logsCnt].desiredHeading = desiredHeading;
+    logs[logsCnt].desiredTurnrate = desiredTurnrate;
+
+    logs[logsCnt].motorCurrent[0] = -(analogRead(A1) - 2048) * 0.0045 + 0.260;
+    logs[logsCnt].motorCurrent[1] =  (analogRead(A0) - 2048) * 0.0045 - 0.275;
+    logs[logsCnt].poseVel[0] = poseVel[0];
+    logs[logsCnt].poseVel[1] = poseVel[1];
+    // add more items as needed, NB! also the the struct definition at top.
+    // Gyro
+    logs[logsCnt].gyro[0] = imu2.gyro[0];
+    logs[logsCnt].gyro[1] = imu2.gyro[1];
+    logs[logsCnt].gyro[2] = imu2.gyro[2];
+    //pose
+    logs[logsCnt].pose[0] = pose[0];
+    logs[logsCnt].pose[1] = pose[1];
+    logs[logsCnt].pose[2] = pose[2];
+    logs[logsCnt].pose[3] = pose[3];
+
+
+    logsCnt++;
+  }
 }
 
 // ////////////////////////////////////////
@@ -176,7 +233,7 @@ void reset();
  * Global variables for state machine */
 int state = 0;               // actual sequence state
 float endTime = 0;           // for current state
-float desiredValue = 0;      // desired (reference) value send to controller
+float desiredVelocity = 0;      // desired (reference) value send to controller
 float desiredHeading = 0;    // desired (reference) value send to controller
 float desiredTurnrate = 0;   // desired (reference) value send to controller
 
@@ -202,12 +259,21 @@ void start()
   xVelIntegrator.reset();
   yVelIntegrator.reset();
   TurnrateIntegrator.reset();
+  CtrlIntegratorHead.reset();
+  CtrlIntegratorLeft.reset();
+  CtrlIntegratorRight.reset();
+  CtrlIntegratorTurn.reset();
+  CtrlDifferentiatorHead.reset();
+  
+  useHeadingCtrl = false;
+  prevError_H = 0;
+  prevLead_H = 0;
 }
 
 void stop(float after)
 { // stop, but allow continued logging for a while
   state = 2;
-  desiredValue = 0;
+  desiredVelocity = 0;
   // end log after an additional short time
   endTime = time_sec + after;
 }
@@ -226,273 +292,6 @@ void finished()
   printLog();
 }
 
-/**
- * Simple 2-step sequence */
-void sequenceTwoSteps()
-{ // this function is called at every sample time
-  // and should never wait in a loop.
-  // Update variables as needed and return.
-  bool button;
-  //
-  // this is a state machine
-  // state 0: wait for start button press
-  // other states are part of a sequence
-  switch (state)
-  { // run mission, initial value
-    case 0: // State 0 is just inactive, waiting for the start signal.
-      button = digitalReadFast(PIN_START_BUTTON);
-      if (button or robot.missionStart)
-      { // starting by a short time to get zero velocity data to the log
-        // reset for new run
-        start();
-        // Prepare next state
-        desiredValue = 0; // reference value to the controller
-        // to get start the log with no velocity
-        endTime = time_sec + 0.020; // new state to end after 20ms
-        state = 10;
-      }
-      break;
-    case 10: // Waiting for first step (zero velocity to log) to finish.
-      if (time_sec > endTime)
-      { // change to next values - drive
-        desiredValue = 1.5;  // should be in meters/sec, but is motor voltage for now,
-        endTime = time_sec + 0.48 ; // ~ 0.5 second
-        state = 11;
-      }
-      break;
-    case 11: // First step
-      // test if ready for next state
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 3;
-        endTime = time_sec + 0.50;
-        state = 12;
-      }
-      break;
-    case 12: // Second step
-      // test if this state is finished
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 6;
-        endTime = time_sec + 0.5;
-        state = 100;
-      }
-      break;
-    case 100: // Maintain last step
-      // stop after end time
-      if (time_sec > endTime)
-      { // stop, but continue logging for a while (0.3 sec)
-        stop(0.3); // actually sets state to 999 (i.e. default:)
-      }
-      break;
-    default: // Hold until finished
-      // this state is needed to enable a new start
-      if (time_sec > endTime)
-        finished();
-      break;
-  }
-}
-
-void sequenceTwoStepsMetersPerSecond()
-{ // this function is called at every sample time
-  // and should never wait in a loop.
-  // Update variables as needed and return.
-  bool button;
-  //
-  // this is a state machine
-  // state 0: wait for start button press
-  // other states are part of a sequence
-  switch (state)
-  { // run mission, initial value
-    case 0: // State 0 is just inactive, waiting for the start signal.
-      button = digitalReadFast(PIN_START_BUTTON);
-      if (button or robot.missionStart)
-      { // starting by a short time to get zero velocity data to the log
-        // reset for new run
-        start();
-        // Prepare next state
-        desiredValue = 0; // reference value to the controller
-        // to get start the log with no velocity
-        endTime = time_sec + 0.020; // new state to end after 20ms
-        state = 10;
-      }
-      break;
-    case 10: // Waiting for first step (zero velocity to log) to finish.
-      if (time_sec > endTime)
-      { // change to next values - drive
-        desiredValue = 0.3;  // should be in meters/sec
-        endTime = time_sec + 0.48 ; // ~ 0.5 second
-        state = 11;
-      }
-      break;
-    case 11: // First step
-      // test if ready for next state
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 0.6;
-        endTime = time_sec + 0.50;
-        state = 12;
-      }
-      break;
-    case 12: // Second step
-      // test if this state is finished
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 0.9;
-        endTime = time_sec + 0.5;
-        state = 100;
-      }
-      break;
-    case 100: // Maintain last step
-      // stop after end time
-      if (time_sec > endTime)
-      { // stop, but continue logging for a while (0.3 sec)
-        stop(0.3); // actually sets state to 999 (i.e. default:)
-      }
-      break;
-    default: // Hold until finished
-      // this state is needed to enable a new start
-      if (time_sec > endTime)
-        finished();
-      break;
-  }
-}
-
-void spikeSequence()
-  { // this function is called at every sample time
-  // and should never wait in a loop.
-  // Update variables as needed and return.
-  bool button;
-  //
-  // this is a state machine
-  // state 0: wait for start button press
-  // other states are part of a sequence
-  switch (state)
-  { // run mission, initial value
-    case 0: // State 0 is just inactive, waiting for the start signal.
-      button = digitalReadFast(PIN_START_BUTTON);
-      if (button or robot.missionStart)
-      { // starting by a short time to get zero velocity data to the log
-        // reset for new run
-        start();
-        // Prepare next state
-        desiredValue = 0; // reference value to the controller
-        // to get start the log with no velocity
-        endTime = time_sec + 0.020; // new state to end after 20ms
-        state = 10;
-      }
-      break;
-    case 10: // Waiting for first step (zero velocity to log) to finish.
-      if (time_sec > endTime)
-      { // change to next values - drive
-        desiredValue = 6;  // should be in meters/sec, but is motor voltage for now,
-        endTime = time_sec + 0.010 ; // ~ 10 ms
-        state = 11;
-      }
-      break;
-    case 11: // First step
-      // test if ready for next state
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 0;
-        endTime = time_sec + 0.300; //~ 300ms
-        state = 12;
-      }
-      break;
-    case 12: // Second step
-      // test if this state is finished
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 6;
-        endTime = time_sec + 0.010;
-        state = 13;
-      }
-      break;
-    case 13: // Second step
-      // test if this state is finished
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 0;
-        endTime = time_sec + 0.300;
-        state = 14;
-      }
-      break;
-    case 14: // Second step
-      // test if this state is finished
-      if (time_sec > endTime)
-      { // change to next values
-        desiredValue = 6;
-        endTime = time_sec + 0.010;
-        state = 100;
-      }
-      break;
-    case 100: // Maintain last step
-      // stop after end time
-      if (time_sec > endTime)
-      { // stop, but continue logging for a while (0.3 sec)
-        stop(0.3); // actually sets state to 999 (i.e. default:)
-      }
-      break;
-    default: // Hold until finished
-      // this state is needed to enable a new start
-      if (time_sec > endTime)
-        finished();
-      break;
-  }
-}
-
-void OneStepMeters()
-{ // this function is called at every sample time
-  // and should never wait in a loop.
-  // Update variables as needed and return.
-  bool button;
-  //
-  // this is a state machine
-  // state 0: wait for start button press
-  // other states are part of a sequence
-  switch (state)
-  { // run mission, initial value
-    case 0: // State 0 is just inactive, waiting for the start signal.
-      button = digitalReadFast(PIN_START_BUTTON);
-      if (button or robot.missionStart)
-      { // starting by a short time to get zero velocity data to the log
-        // reset for new run
-        start();
-        // Prepare next state
-        desiredValue = 0; // reference value to the controller
-        desiredTurnrate = 0;
-
-        // to get start the log with no velocity
-        endTime = time_sec + 0.020; // new state to end after 20ms
-        state = 10;
-      }
-      break;
-    case 10: // Waiting for first step (zero velocity to log) to finish.
-      if (time_sec > endTime)
-      { // change to next values - drive
-        desiredValue = 0.33;  // should be in meters/sec
-        desiredTurnrate = 0;  // should be in rad/s
-
-        endTime = time_sec + 2.98 ; // ~ 3 second
-        state = 100;
-      }
-      break;
-    case 100: // Maintain last step
-      // stop after end time
-      if (time_sec > endTime)
-      { // stop, but continue logging for a while (0.3 sec)
-        stop(0.3); // actually sets state to 999 (i.e. default:)
-      }
-      break;
-    default: // Hold until finished
-      // this state is needed to enable a new start
-      if (time_sec > endTime)
-        finished();
-      break;
-  }
-}
-
-
 
 /**
  * make the control */
@@ -501,9 +300,72 @@ void controlUpdate()
   // called at every tick
 
   // reference given in missions
-  float velRef = desiredValue; //m/s /r2m; //convert from m/s to rad/s
+  float velRef = desiredVelocity; //m/s /r2m; //convert from m/s to rad/s
   float turnRef = desiredTurnrate;
+
+  if (useHeadingCtrl){
+  // PI-controller, Heading -> motor velocity.
+  // const float Kp_h = 3.7154;
+  const float Kp_h = 4.0;
+  // const float tau_h = 0.02;
+  // const float alpha_h = 0.6824;
+  const float alpha_h = 0.5;
+  // const float taud_h = 0.2751;
+  const float taud_h = 0.2;
+
+  // calculate control error:
+  float error_H = desiredHeading-pose[3]; // desired - current
   
+  float frac1 = 2*alpha_h*taud_h/(sampleTimeUs*1e-6);
+  float frac2 = 2*taud_h/(sampleTimeUs*1e-6);
+  // apply tustins method
+  float a1 = (1-frac1)/(1+frac1);
+  float b0 = (1+frac2)/(1 + frac1);
+  float b1 = (1-frac2)/(1 + frac1);
+  
+  float Lead_term_H = -a1*prevLead_H + b0*error_H + b1*prevError_H;
+
+  // // get P-term by multiplying with Kp
+  // float P_term_H = Kp_h*error_H;
+
+  // // Calculate Lead term
+  // float Lead_term_H = (taud_h * CtrlDifferentiatorHead.differentiate() + 1)/ (alpha_h*taud_h * CtrlDifferentiatorHead.differentiate() + 1);
+  
+  // // Calculate I term
+  // P_term_H_int = P_term_H * 1/tau_h;
+  // float I_term_H = CtrlIntegratorHead.integrate();
+
+  // add sum
+  // float headRef = P_term_H + I_term_H;
+  float headRef = Kp_h * Lead_term_H;
+
+  turnRef = headRef;
+
+  prevError_H = error_H;
+  prevLead_H = Lead_term_H;
+
+  }
+  else
+  { // use turnrate controller.
+  // PI-controller , Turnrate
+  const float Kp_t = 0.35;
+  const float TauI_t = 0.02;
+
+  // calculate control error:
+  float error_T = turnRef-poseVel[1]; // desired - current
+
+  // get P-term by multiplying with Kp
+  float P_term_T = Kp_t*error_T;
+
+  // Calculate I term
+  P_term_T_int = P_term_T * 1/TauI_t;
+  float I_term_T = CtrlIntegratorTurn.integrate();
+
+  // add sum
+  turnRef = P_term_T + I_term_T;
+  }
+
+
   // adjust references based on the turnRate, convert to rad/s.
   float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
   float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
@@ -533,21 +395,33 @@ void controlUpdate()
 
   */
 
+
   // PI-controller , Velocity
-  const float Kp = 0.0135;
-  const float TauI = 0.033;
+  // const float Kp = 0.0135;
+  // const float TauI = 0.033;
+
+  //
+  const float Kp_v = 0.0075;
+  const float tau_v = 0.035;
 
   // calculate control error:
   float error_L = velRefL-velLeft; 
   float error_R = velRefR-velRight;
 
-  P_term_L = Kp*error_L;
-  P_term_R = Kp*error_R;
+  // get P-term by multiplying with Kp
+  float P_term_L = Kp_v*error_L;
+  float P_term_R = Kp_v*error_R;
 
-  CtrlIntegratorLeft.tick();
-  CtrlIntegratorRight.tick();
-  float I_term_L = 1/TauI * CtrlIntegratorLeft.integrate();
-  float I_term_R = 1/TauI * CtrlIntegratorRight.integrate();
+  // update integtrators with new P_terms
+  // CtrlIntegratorLeft.tick();
+  // CtrlIntegratorRight.tick();
+
+  // get I term
+  P_term_L_int = P_term_L * 1/tau_v;
+  P_term_R_int = P_term_R * 1/tau_v;
+
+  float I_term_L = CtrlIntegratorLeft.integrate();
+  float I_term_R = CtrlIntegratorRight.integrate();
 
   // apply motor voltage, constrained to +-9V
   motor.motorVoltage[0] = constrain(-(P_term_L + I_term_L), -maxMotorVoltage, maxMotorVoltage);
@@ -558,59 +432,21 @@ void controlUpdate()
   // values to the motor.
 }
 
-void updateLog()
-{ // step response mode
-  if (state > 0 and logsCnt < logsMax)
-  { // save data for this sample into dataLog structure
-    logs[logsCnt].time = time_sec;
-    logs[logsCnt].state = state;
-    logs[logsCnt].desiredValue = desiredValue;
-    logs[logsCnt].motorVolt[0] = -motor.motorVoltage[0]; // The left motor runs backwards, therefore the sign.
-    logs[logsCnt].motorVolt[1] = motor.motorVoltage[1];
-    logs[logsCnt].encoder[0] = -encoder.encoder[0];
-    logs[logsCnt].encoder[1] = encoder.encoder[1];
-    logs[logsCnt].motorVel[0] = -encoder.motorVelocity[0];
-    logs[logsCnt].motorVel[1] = encoder.motorVelocity[1];
-    logs[logsCnt].battery = robot.batteryVoltage;
-    // the last part is offset of current measurement (in Amps)
-    // take the initial current readings and add or subtract as needed
-    // these values fits Tania: (+0.260A, -0.275A)
-    logs[logsCnt].desiredHeading = desiredHeading;
-    logs[logsCnt].desiredTurnrate = desiredTurnrate;
-    logs[logsCnt].motorCurrent[0] = -(analogRead(A1) - 2048) * 0.0045 + 0.260;
-    logs[logsCnt].motorCurrent[1] =  (analogRead(A0) - 2048) * 0.0045 - 0.275;
-    logs[logsCnt].poseVel[0] = poseVel[0];
-    logs[logsCnt].poseVel[1] = poseVel[1];
-    // add more items as needed, NB! also the the struct definition at top.
-    // Gyro
-    logs[logsCnt].gyro[0] = imu2.gyro[0];
-    logs[logsCnt].gyro[1] = imu2.gyro[1];
-    logs[logsCnt].gyro[2] = imu2.gyro[2];
-    //pose
-    logs[logsCnt].pose[0] = pose[0];
-    logs[logsCnt].pose[1] = pose[1];
-    logs[logsCnt].pose[2] = pose[2];
-    logs[logsCnt].pose[3] = pose[3];
-
-
-    logsCnt++;
-  }
-}
-
 void updatePose(){
   float velLeft = -encoder.motorVelocity[0]*r2m; //m/s
   float velRight = encoder.motorVelocity[1]*r2m; //m/s
 
   poseVel[0] = (velLeft + velRight)/2; //linear Vel
-  poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  poseVel[1] = imu2.gyro[2] / 180.0 * M_PI; // turnrate rad/s
 
-  TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
+  // TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
 
   yVel = sin(pose[3]) * poseVel[0]; // m/s
   xVel = cos(pose[3]) * poseVel[0]; // m/s
-  yVelIntegrator.tick();
-  xVelIntegrator.tick();
+  // yVelIntegrator.tick();
+  // xVelIntegrator.tick();
 
   pose[0] = xVelIntegrator.integrate();//X
   pose[1] = yVelIntegrator.integrate();//Y
@@ -636,16 +472,25 @@ void setup()   // INITIALIZATION
   TurnrateIntegrator.setup(&poseVel[1], sampleTimeUs);
   yVelIntegrator.setup(&yVel, sampleTimeUs);
   xVelIntegrator.setup(&xVel, sampleTimeUs);
-  CtrlIntegratorLeft.setup(&P_term_L, sampleTimeUs);
-  CtrlIntegratorRight.setup(&P_term_R, sampleTimeUs);
+
+  CtrlIntegratorLeft.setup(&P_term_L_int, sampleTimeUs);
+  CtrlIntegratorRight.setup(&P_term_R_int, sampleTimeUs);
   CtrlIntegratorLeft.setConstraints(-8.0f, 8.0f);
   CtrlIntegratorRight.setConstraints(-8.0f, 8.0f);
+
+  CtrlIntegratorTurn.setup(&P_term_T_int, sampleTimeUs);
+  CtrlIntegratorTurn.setConstraints(-2.0f, 2.0f);
+
+  CtrlIntegratorHead.setup(&P_term_H_int, sampleTimeUs);
+  CtrlIntegratorHead.setConstraints(-2.0f, 2.0f);
+
+  CtrlDifferentiatorHead.setup(&P_term_H_diff, sampleTimeUs);
 }
 
 /**
 * Main loop
 * */
-void loop ( void )
+void loop( void )
 { // init sample time
   while ( true )
   { // main loop
@@ -661,7 +506,9 @@ void loop ( void )
       // sequenceTwoSteps();
       // sequenceTwoStepsMetersPerSecond();
       // spikeSequence();
-      OneStepMeters();
+      // OneStepMeters();
+      // TwoStepMeters();
+      Square();
       //
       if (state > 0)
       { // Only if started

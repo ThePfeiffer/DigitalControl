@@ -4,6 +4,12 @@
 UIntegrator integrator;
 
 float UIntegrator::integrate(){
+    // update integrator values
+    prevValue = currValue;
+    if (valueToIntegrate != nullptr){
+        currValue = *valueToIntegrate;
+    }
+
     float result = sampleTime * (currValue + prevValue) / 2.0f;
     Total = Total + result;
 
@@ -18,12 +24,12 @@ float UIntegrator::integrate(){
 }
 
 
-void UIntegrator::tick(){
-    prevValue = currValue;
-    if (valueToIntegrate != nullptr){
-        currValue = *valueToIntegrate;
-    }
-}
+// void UIntegrator::tick(){
+//     prevValue = currValue;
+//     if (valueToIntegrate != nullptr){
+//         currValue = *valueToIntegrate;
+//     }
+// }
 
 void UIntegrator::setup(float * valToIntegrate, float sampleTimeUs){
     valueToIntegrate = valToIntegrate;
