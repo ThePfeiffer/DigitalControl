@@ -29,6 +29,7 @@ load_system(model);
 open_system(model);
 %
 UseZOH = false;
+useI = false;
 % define points in model
 ios(1) = linio(strcat(model,'/Uh'),1,'openinput');
 ios(2) = linio(strcat(model, '/Robot model'),3,'openoutput');
