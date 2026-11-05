@@ -121,7 +121,10 @@ td = 0.41
 alpha = 0.2
 Kp_h = 2.8
 td = 0.41
+%%
 
+td = 0.005
+alp = 1/(wc*td)^2
 
 %% Plot robot movement
 
@@ -140,32 +143,33 @@ td = 0.41
 % 23    desired heading (rad)
 
 
-close all;
+% close all;
 % Square
-dd = load('logs\device-monitor-261104-120712.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3)) % vel ref
 plot(dd(:,1), dd(:, 23)) % heading ref
 plot(dd(:,1), dd(:,20)) % vel linear
 plot(dd(:,1), dd(:,21)) % turnrate
+plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
 plot(dd(:,1), dd(:, 19)) % heading
 % plot(dd(:,1), dd(:, 22)) % turnrate ref
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate (rad/s)', 'heading (rad)')
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','heading (rad)')
 
 xlabel('Time (sec)')
 title('Square')
 xlim([dd(1, 1), dd(end, 1)])
-
-h = figure;
-plot(dd(:,16), dd(:, 17)) % x, y
-grid on
-xlabel('X')
-ylabel('Y')
-title('pose X, Y')
+% 
+% h = figure;
+% plot(dd(:,16), dd(:, 17)) % x, y
+% grid on
+% xlabel('X')
+% ylabel('Y')
+% title('pose X, Y')
 % xlim([-0.6, 0.8])
 % ylim([-0.2, 1.4])
 

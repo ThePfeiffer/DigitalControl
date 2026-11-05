@@ -317,14 +317,17 @@ void controlUpdate()
   // P-Lead-controller, Heading -> motor velocity.
   // const float Kp_h = 3.7154; // without accLim
   // const float Kp_h = 2.8721; // With acclim
-  const float Kp_h = 2;
+  const float Kp_h = 2.9;
   // // // // const float tau_h = 0.02;
   // const float alpha_h = 0.6824; // without accLim
   // const float alpha_h = 0.1957; // With acclim
-  const float alpha_h = 0.1957; 
+  const float alpha_h = 0.2; 
   // const float taud_h = 0.2751; // without accLim
   // const float taud_h = 0.411;
   const float taud_h = 0.1; // With acclim
+  // const float taud_h = 0.1; // With acclim
+  // const float wc = 5.5;
+  // const float alpha_h = (1/(wc*taud_h))*(1/(wc*taud_h));
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -406,8 +409,8 @@ void controlUpdate()
 
 
   // Acceleration Limit Turnrate
-  const float Kp_at = 10;
-  const float lim_at = 1.4;
+  const float Kp_at = 4;
+  const float lim_at = 1;
   float error_at = turnRef - prevAccLimTurn;
 
   // P_term_AT_int = error_at * Kp_at;
