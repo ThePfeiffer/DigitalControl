@@ -62,9 +62,13 @@ float P_term_L_int = 0;
 float P_term_R_int = 0;
 float P_term_T_int = 0;
 float P_term_H_int = 0;
+float P_term_AV_int = 0;
+float P_term_AT_int = 0;
 float P_term_H_diff = 0;
 float prevError_H = 0;
 float prevLead_H = 0;
+float prevAccLimVel = 0;
+float prevAccLimTurn = 0;
 
 
 UIntegrator TurnrateIntegrator;
@@ -74,7 +78,11 @@ UIntegrator CtrlIntegratorLeft;
 UIntegrator CtrlIntegratorRight;
 UIntegrator CtrlIntegratorTurn;
 UIntegrator CtrlIntegratorHead;
+UIntegrator AccLimVel;
+UIntegrator AccLimTurn;
+
 UDifferentiator CtrlDifferentiatorHead;
+
 
 bool useHeadingCtrl = false;
 
@@ -264,6 +272,8 @@ void start()
   CtrlIntegratorRight.reset();
   CtrlIntegratorTurn.reset();
   CtrlDifferentiatorHead.reset();
+  AccLimTurn.reset();
+  AccLimVel.reset();
   
   useHeadingCtrl = false;
   prevError_H = 0;
@@ -304,18 +314,22 @@ void controlUpdate()
   float turnRef = desiredTurnrate;
 
   if (useHeadingCtrl){
-  // PI-controller, Heading -> motor velocity.
-  // const float Kp_h = 3.7154;
-  const float Kp_h = 4.0;
-  // const float tau_h = 0.02;
-  // const float alpha_h = 0.6824;
-  const float alpha_h = 0.5;
-  // const float taud_h = 0.2751;
-  const float taud_h = 0.2;
+  // P-Lead-controller, Heading -> motor velocity.
+  // const float Kp_h = 3.7154; // without accLim
+  // const float Kp_h = 2.8721; // With acclim
+  const float Kp_h = 2;
+  // // // // const float tau_h = 0.02;
+  // const float alpha_h = 0.6824; // without accLim
+  // const float alpha_h = 0.1957; // With acclim
+  const float alpha_h = 0.1957; 
+  // const float taud_h = 0.2751; // without accLim
+  // const float taud_h = 0.411;
+  const float taud_h = 0.1; // With acclim
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
   
+  // Tustins method
   float frac1 = 2*alpha_h*taud_h/(sampleTimeUs*1e-6);
   float frac2 = 2*taud_h/(sampleTimeUs*1e-6);
   // apply tustins method
@@ -365,10 +379,59 @@ void controlUpdate()
   turnRef = P_term_T + I_term_T;
   }
 
+  // calculate actual turnrate
+  turnRef =  turnRef * wheelBase/2;
 
+
+  // Acceleration Limit Velocity
+  const float Kp_av = 25;
+  const float lim_av = 2;
+  float error_av = velRef - prevAccLimVel;
+
+  // P_term_AV_int = error_av * Kp_av;
+
+  // if (P_term_AV_int > lim_av){
+  //   P_term_AV_int = lim_av;
+  // } else if(P_term_AV_int < -lim_av){
+  //   P_term_AV_int = -lim_av;
+  // }
+    
+  // velRef = AccLimVel.integrate();
+
+  float accVel = constrain(error_av * Kp_av, -lim_av, lim_av);
+  P_term_AV_int = accVel; 
+  velRef = AccLimVel.integrate();
+  
+  prevAccLimVel = velRef;
+
+
+  // Acceleration Limit Turnrate
+  const float Kp_at = 10;
+  const float lim_at = 1.4;
+  float error_at = turnRef - prevAccLimTurn;
+
+  // P_term_AT_int = error_at * Kp_at;
+
+  // if (P_term_AT_int > lim_at){
+  //   P_term_AT_int = lim_at;
+  // } else if (P_term_AT_int < -lim_at){
+  //   P_term_AT_int = -lim_at;
+  // }
+    
+  // turnRef = AccLimTurn.integrate();
+
+  float accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
+  P_term_AT_int = accTurn;
+  turnRef = AccLimTurn.integrate();
+
+  prevAccLimTurn = turnRef;
+
+
+  // Mixer
   // adjust references based on the turnRate, convert to rad/s.
-  float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
-  float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
+  float velRefL = (velRef - (turnRef)) / r2m;
+  float velRefR = (velRef + (turnRef)) / r2m;
+
 
   // Measured wheel velocity (positive is forward)
   float velLeft = -encoder.motorVelocity[0];
@@ -483,6 +546,9 @@ void setup()   // INITIALIZATION
 
   CtrlIntegratorHead.setup(&P_term_H_int, sampleTimeUs);
   CtrlIntegratorHead.setConstraints(-2.0f, 2.0f);
+
+  AccLimVel.setup(&P_term_AV_int, sampleTimeUs);
+  AccLimTurn.setup(&P_term_AT_int, sampleTimeUs);
 
   CtrlDifferentiatorHead.setup(&P_term_H_diff, sampleTimeUs);
 }

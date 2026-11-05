@@ -238,7 +238,9 @@ void OneStepMeters()
         start();
         // Prepare next state
         desiredVelocity = 0; // reference value to the controller
-        desiredTurnrate = 0;
+        // desiredTurnrate = 0;
+        desiredHeading = 0;
+        useHeadingCtrl = true;
 
         // to get start the log with no velocity
         endTime = time_sec + 0.020; // new state to end after 20ms
@@ -248,10 +250,11 @@ void OneStepMeters()
     case 10: // Waiting for first step (zero velocity to log) to finish.
       if (time_sec > endTime)
       { // change to next values - drive
-        desiredVelocity = 0.1;  // should be in meters/sec
-        desiredTurnrate = 180.0f / 180.0f * M_PI;  // should be in rad/s
+        desiredVelocity = 3;  // should be in meters/sec
+        // desiredTurnrate = 180.0f / 180.0f * M_PI;  // should be in rad/s
+        desiredHeading = 0;  // should be in rad/s
 
-        endTime = time_sec + 2.98 ; // ~ 3 second
+        endTime = time_sec + 1.5 ; // ~ 3 second
         state = 100;
       }
       break;
@@ -459,7 +462,7 @@ void Square()
       {
         desiredVelocity = 0.5;
 
-        endTime = time_sec + 0.3 / desiredVelocity; // side is 0.5m
+        endTime = time_sec + 0.75 / desiredVelocity; // side is 0.5m
         state = 11;
       }
       break;
@@ -469,7 +472,7 @@ void Square()
       {
         sideCount++;
 
-        if (sideCount >= 5)
+        if (sideCount >= 2)
         {
           // The square is complete.
           desiredVelocity = 0;
