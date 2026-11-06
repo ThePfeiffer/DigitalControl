@@ -283,7 +283,9 @@ void start()
 void stop(float after)
 { // stop, but allow continued logging for a while
   state = 2;
+  useHeadingCtrl = false;
   desiredVelocity = 0;
+  desiredTurnrate = 0;
   // end log after an additional short time
   endTime = time_sec + after;
 }
@@ -365,8 +367,11 @@ void controlUpdate()
   else
   { // use turnrate controller.
   // PI-controller , Turnrate
-  const float Kp_t = 0.35;
-  const float TauI_t = 0.02;
+  // const float Kp_t = 0.04;
+  // const float TauI_t = 0.02;
+
+  const float Kp_t = 0.46; 
+  const float TauI_t = 0.25;
 
   // calculate control error:
   float error_T = turnRef-poseVel[1]; // desired - current
@@ -577,7 +582,9 @@ void loop( void )
       // spikeSequence();
       // OneStepMeters();
       // TwoStepMeters();
-      Square();
+      // Square();
+      TurnrateTest();
+
       //
       if (state > 0)
       { // Only if started

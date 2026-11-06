@@ -145,7 +145,7 @@ alp = 1/(wc*td)^2
 
 % close all;
 % Square
-dd = load('logs\device-monitor-261105-163103.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-261106-1043.log'); % use the filename and directory of your logfile.
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3)) % vel ref
@@ -154,11 +154,11 @@ plot(dd(:,1), dd(:,20)) % vel linear
 plot(dd(:,1), dd(:,21)) % turnrate
 plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
 plot(dd(:,1), dd(:, 19)) % heading
-% plot(dd(:,1), dd(:, 22)) % turnrate ref
+plot(dd(:,1), dd(:, 22)) % turnrate ref
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','heading (rad)')
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','heading (rad)', 'turnrate ref (rad/s)')
 
 xlabel('Time (sec)')
 title('Square')
