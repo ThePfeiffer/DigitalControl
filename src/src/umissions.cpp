@@ -508,3 +508,68 @@ void Square()
       break;
   }
 }
+
+
+void TurnrateTest()
+{
+  bool button;
+
+  switch (state)
+  {
+    case 0:
+      button = digitalReadFast(PIN_START_BUTTON);
+
+      if (button or robot.missionStart)
+      {
+        start();
+
+        desiredVelocity = 0;
+        desiredHeading = 0;
+        desiredTurnrate = 0;
+
+        endTime = time_sec + 0.020;
+        state = 10;
+      }
+      break;
+
+    case 10: // turn in circle with diameter 1m
+      if (time_sec > endTime)
+      {
+        
+        desiredVelocity = 1;  // should be in meters/sec
+        desiredHeading = 0;
+        useHeadingCtrl = true;
+
+        endTime = time_sec + 0.4;
+        state = 11;
+      }
+      break;
+    
+    case 11: // turn in circle with diameter 1m
+      if (time_sec > endTime)
+      {
+        float turnRadius = 0.5;
+        useHeadingCtrl = false;
+        desiredVelocity = 1;  // should be in meters/sec
+        desiredTurnrate = desiredVelocity/turnRadius; // rad/s
+
+        endTime = time_sec + 2*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        state = 100;
+      }
+      break;
+
+    case 100:
+      if (time_sec > endTime)
+      {
+        stop(0.3);
+      }
+      break;
+
+    default:
+      if (time_sec > endTime)
+      {
+        finished();
+      }
+      break;
+  }
+}
