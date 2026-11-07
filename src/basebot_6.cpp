@@ -59,6 +59,25 @@ bool velSaturated = false;
 float P_term_L = 0;
 float P_term_R = 0;
 
+// For gyro based square path
+const float vCruise = 0.60f;            // Fast continuous forward speed (m/s)
+const float turnRadius = 0.20f;         // Arc radius for cornering (m)
+const float wNominal = vCruise / turnRadius; // Nominal turn rate = 3.0 rad/s
+
+float gyroTurnrate = 0.0f;              // Gyro reading in rad/s
+float targetHeading = 0.0f;             // Target heading reference (rad)
+float startTurnHeading = 0.0f;          // Heading benchmark at corner entry
+
+// Acceleration Limiter Parameters & States
+const float Kp_acc = 25.0f;             // Limiter tracking gain (slide recommendation)
+const float maxAccVel = 1.5f;           // Max linear acceleration (m/s^2)
+const float maxAccTurn = 7.0f;         // Max angular acceleration (rad/s^2)
+
+float accLimVel = 0.0f;                 // Limited linear velocity state (m/s)
+float accLimTurn = 0.0f;                // Limited turn rate state (rad/s)
+float currentAccVel = 0.0f;             // Acceleration output (m/s^2)
+float currentAccTurn = 0.0f;            // Acceleration output (rad/s^2)
+
 UIntegrator TurnrateIntegrator;
 UIntegrator yVelIntegrator;
 UIntegrator xVelIntegrator;
@@ -202,6 +221,10 @@ void start()
   xVelIntegrator.reset();
   yVelIntegrator.reset();
   TurnrateIntegrator.reset();
+  accLimVel = 0.0f;
+  accLimTurn = 0.0f;
+  currentAccVel = 0.0f;
+  currentAccTurn = 0.0f;
 }
 
 void stop(float after)
@@ -224,6 +247,23 @@ void finished()
   // wait for next button press
   state = 0;
   printLog();
+}
+
+// Accloration limiter
+float limitAcceleration(float ref, float &velState, float &accOut, float maxAcc, float dt) {
+    // 1. Calculate error
+    float err = ref - velState;
+    
+    // 2. Proportional acceleration command
+    float accCmd = Kp_acc * err;
+    
+    // 3. Saturate acceleration within traction limits [-maxAcc, +maxAcc]
+    accOut = constrain(accCmd, -maxAcc, maxAcc);
+    
+    // 4. Discrete integration (1/s block)
+    velState += accOut * dt;
+    
+    return velState;
 }
 
 /**
@@ -492,7 +532,241 @@ void OneStepMeters()
   }
 }
 
+void SequenceSquarePath()
+{
+  bool button;
+  
+  switch (state)
+  {
+    case 0: // Idle state: Wait for start button or mission trigger
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button || robot.missionStart)
+      {
+        start(); // Clear encoders, pose, and integrators
+        desiredValue = 0;
+        desiredTurnrate = 0;
+        endTime = time_sec + 0.05; // 50 ms initial pause
+        state = 10;
+      }
+      break;
 
+    // --- SIDE 1 ---
+    case 10: // Drive forward 0.75m at 0.5 m/s (1.5 seconds)
+      desiredValue = 0.0f;     // Linear speed (m/s)
+      desiredTurnrate = 0.0f;  // Turn rate (rad/s)
+      endTime = time_sec + 1.5;
+      state = 11;
+      break;
+
+    case 11: // Wait for forward move to complete
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.0f;
+        desiredTurnrate = 1.57f; // Turn left at 1.57 rad/s (~90 deg/s for 1 sec)
+        endTime = time_sec + 0.5;
+        state = 20;
+      }
+      break;
+
+    // --- SIDE 2 ---
+    case 20: // Wait for turn 1 to finish, drive side 2
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.5f;
+        desiredTurnrate = 0.0f;
+        endTime = time_sec + 1.5;
+        state = 21;
+      }
+      break;
+
+    case 21: // Turn 2
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.0f;
+        desiredTurnrate = 1.57f;
+        endTime = time_sec + 1.0;
+        state = 30;
+      }
+      break;
+
+    // --- SIDE 3 ---
+    case 30: // Drive side 3
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.5f;
+        desiredTurnrate = 0.0f;
+        endTime = time_sec + 1.5;
+        state = 31;
+      }
+      break;
+
+    case 31: // Turn 3
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.0f;
+        desiredTurnrate = 1.57f;
+        endTime = time_sec + 1.0;
+        state = 40;
+      }
+      break;
+
+    // --- SIDE 4 ---
+    case 40: // Drive side 4
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.5f;
+        desiredTurnrate = 0.0f;
+        endTime = time_sec + 1.5;
+        state = 41;
+      }
+      break;
+
+    case 41: // Final turn to original orientation
+      if (time_sec > endTime)
+      {
+        desiredValue = 0.0f;
+        desiredTurnrate = 1.57f;
+        endTime = time_sec + 1.0;
+        state = 100;
+      }
+      break;
+
+    case 100: // Mission Complete
+      if (time_sec > endTime)
+      {
+        stop(0.3); // Continue logging for 0.3s before stopping
+      }
+      break;
+
+    default:
+      if (time_sec > endTime)
+        finished(); // Reset motors and restore display
+      break;
+  }
+}
+
+void sequenceGyroSquare() {
+  bool button;
+
+  switch (state) {
+    case 0: // Idle state
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button || robot.missionStart) {
+        start();
+        accLimVel = 0.0f;
+        accLimTurn = 0.0f;
+        desiredValue = 0.0f;
+        targetHeading = 0.0f;
+        endTime = time_sec + 0.05f;
+        state = 10;
+      }
+      break;
+
+    // ------------------- LEG 1 -------------------
+    case 10: // Straight Leg 1 (0 rad heading target)
+      distA = pose[0];
+      desiredValue = vCruise;   // 0.60 m/s continuous speed
+      targetHeading = 0.0f;     // Gyro straight line hold
+      state = 11;
+      break;
+
+    case 11: // Drive 0.75m straight
+      if ((pose[0] - distA) >= 0.75f) {
+        startTurnHeading = pose[3]; // Lock gyro heading at corner entry
+        targetHeading = M_PI_2;     // Target 90 deg (1.5708 rad)
+        state = 12;
+      }
+      break;
+
+    case 12: // Corner 1: Continuous Arc Left (Maintain 0.60 m/s!)
+      desiredValue = vCruise;
+      // Exit corner when gyro measures full 90 deg rotation
+      if ((pose[3] - startTurnHeading) >= M_PI_2) {
+        state = 20;
+      }
+      break;
+
+    // ------------------- LEG 2 -------------------
+    case 20: // Straight Leg 2
+      distA = pose[1];
+      desiredValue = vCruise;
+      targetHeading = M_PI_2; // Hold 90 deg heading
+      state = 21;
+      break;
+
+    case 21: // Drive 0.75m straight along Y
+      if ((pose[1] - distA) >= 0.75f) {
+        startTurnHeading = pose[3];
+        targetHeading = M_PI;   // Target 180 deg
+        state = 22;
+      }
+      break;
+
+    case 22: // Corner 2: Continuous Arc Left
+      desiredValue = vCruise;
+      if ((pose[3] - startTurnHeading) >= M_PI_2) {
+        state = 30;
+      }
+      break;
+
+    // ------------------- LEG 3 -------------------
+    case 30: // Straight Leg 3
+      distA = pose[0];
+      desiredValue = vCruise;
+      targetHeading = M_PI;   // Hold 180 deg heading
+      state = 31;
+      break;
+
+    case 31: // Drive 0.75m straight back along X
+      if ((distA - pose[0]) >= 0.75f) {
+        startTurnHeading = pose[3];
+        targetHeading = 3.0f * M_PI_2; // Target 270 deg
+        state = 32;
+      }
+      break;
+
+    case 32: // Corner 3: Continuous Arc Left
+      desiredValue = vCruise;
+      if ((pose[3] - startTurnHeading) >= M_PI_2) {
+        state = 40;
+      }
+      break;
+
+    // ------------------- LEG 4 -------------------
+    case 40: // Straight Leg 4
+      distA = pose[1];
+      desiredValue = vCruise;
+      targetHeading = 3.0f * M_PI_2; // Hold 270 deg heading
+      state = 41;
+      break;
+
+    case 41: // Drive 0.75m straight back to Y origin
+      if ((distA - pose[1]) >= 0.75f) {
+        startTurnHeading = pose[3];
+        targetHeading = 2.0f * M_PI; // Target 360 deg
+        state = 42;
+      }
+      break;
+
+    case 42: // Corner 4: Final Arc Turn
+      desiredValue = vCruise;
+      if ((pose[3] - startTurnHeading) >= M_PI_2) {
+        desiredValue = 0.0f;
+        targetHeading = 2.0f * M_PI;
+        state = 100;
+      }
+      break;
+
+    case 100: // Finish sequence
+      stop(0.3f);
+      break;
+
+    default:
+      if (time_sec > endTime)
+        finished();
+      break;
+  }
+}
 
 /**
  * make the control */
@@ -501,12 +775,16 @@ void controlUpdate()
   // called at every tick
 
   // reference given in missions
-  float velRef = desiredValue; //m/s /r2m; //convert from m/s to rad/s
-  float turnRef = desiredTurnrate;
-  
-  // adjust references based on the turnRate, convert to rad/s.
-  float velRefL = (velRef - (turnRef * wheelBase/2)) / r2m;
-  float velRefR = (velRef + (turnRef * wheelBase/2)) / r2m;
+
+  float dt = sampleTimeUs * 1e-6f; // Discrete sample time in seconds
+
+  // Step A: Apply Acceleration Limiters before Mixer
+  float velRefLimited = limitAcceleration(desiredValue, accLimVel, currentAccVel, maxAccVel, dt);
+  float turnRefLimited = limitAcceleration(desiredTurnrate, accLimTurn, currentAccTurn, maxAccTurn, dt);
+
+  // Step B: Mixer - Convert acceleration-limited references to wheel angular rates (rad/s)[cite: 8, 12]
+  float velRefL = (velRefLimited - (turnRefLimited * wheelBase / 2.0f)) / r2m;
+  float velRefR = (velRefLimited + (turnRefLimited * wheelBase / 2.0f)) / r2m;
 
   // Measured wheel velocity (positive is forward)
   float velLeft = -encoder.motorVelocity[0];
@@ -602,7 +880,11 @@ void updatePose(){
   float velRight = encoder.motorVelocity[1]*r2m; //m/s
 
   poseVel[0] = (velLeft + velRight)/2; //linear Vel
-  poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+
+  // Use Z-axis gyro for turn rate and heading calculation
+  gyroTurnrate = imu2.gyro[2] * (M_PI / 180.0f); // Convert deg/s to rad/s
+  poseVel[1] = gyroTurnrate;
 
   TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
@@ -661,8 +943,10 @@ void loop ( void )
       // sequenceTwoSteps();
       // sequenceTwoStepsMetersPerSecond();
       // spikeSequence();
-      OneStepMeters();
-      //
+      //OneStepMeters();
+      //sequenceGyroSquare();
+      SequenceSquarePath();
+
       if (state > 0)
       { // Only if started
         // Calculate new motor voltage
