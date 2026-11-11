@@ -17,18 +17,18 @@ Kp_v = 0.0075;
 tau_v = 0.035;
 
 %turnrate controller values
-Kp_t = 0.35;
-tau_t = 0.02;
+Kp_t = 0.46;    % was 0.35  
+tau_t = 0.165;   % was 0.02
 
 % acc limit
 Kp_av = 25;
 lim_av = 2;
-Kp_at = 4;
+Kp_at = 4;  % was 4
 lim_at = 1;
 
 % heading controller values (random - they are calculated later)
-Kp_h = 2.3;
-alpha = 0.5;
+Kp_h = 2.3;     % was 2.3
+alpha = 0.5;    % was 0.5
 td = 0.3;
 CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of heading controller
 
@@ -40,7 +40,7 @@ open_system(model);
 %
 UseZOH = false;
 useI = false;
-UseHeading = true;
+UseHeading = false;
 % define points in model
 ios(1) = linio(strcat(model,'/Heading controller'),1,'openinput');
 ios(2) = linio(strcat(model, '/Robot model'),3,'openoutput');
