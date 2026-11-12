@@ -23,6 +23,7 @@ void TwoStepMeters();
 void FinalChallenge();
 void Square();
 void TurnrateTest();
+void HeadingTest();
 
 
 
