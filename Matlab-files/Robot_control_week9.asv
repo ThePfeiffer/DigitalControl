@@ -16,10 +16,15 @@ B = 0.145;
 Kp_v = 0.0075;
 tau_v = 0.035;
 
+%turnrate controller values
+Kp_t = 0.35;
+tau_t = 0.02;
+
 % acc limit
 Kp_av = 25;
-Kp_at = 10;
-
+lim_av = 2;
+Kp_at = 4;
+lim_at = 1.4;
 
 % heading controller values (random - they are calculated later)
 Kp_h = 3.7;
@@ -35,6 +40,7 @@ open_system(model);
 %
 UseZOH = false;
 useI = false;
+UseHeading = true;
 % define points in model
 ios(1) = linio(strcat(model,'/Heading controller'),1,'openinput');
 ios(2) = linio(strcat(model, '/Robot model'),3,'openoutput');
@@ -111,8 +117,8 @@ Ts < alpha*td
 % useI = true;
 %% Acc limit
 
-Kp_av = 25;
-Kp_at = 10;
+Kp_av = 4;
+Kp_at = 1;
 %%
 alpha = 0.2
 Kp_h = 2.8
@@ -145,7 +151,32 @@ alp = 1/(wc*td)^2
 
 % close all;
 % Square
-dd = load('logs\device-monitor-261106-1043.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261106-120711.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-261111-105951.log'); % use the filename and directory of your logfile. % best heading controller
+dd = load('logs\device-monitor-261111-1.log');
+
+t = dd(:,1);
+gyroTurnrate = dd(:,21);
+Fs = 1/median(diff(t));
+windowTime = 0.10;                    % seconds
+windowSamples = round(Fs*windowTime);
+% Remove short spikes, then apply moving average
+gyroDespiked = movmedian(gyroTurnrate, windowSamples, 'omitnan');
+gyroSmooth = movmean(gyroDespiked, windowSamples, 'omitnan');
+
+Kp_v = dd(end, 24);
+Tau_v = dd(end, 25);
+Kp_t = dd(end, 26);
+Tau_t = dd(end, 27);
+Kp_h = dd(end, 28);
+alpha_h = dd(end, 29);
+Tau_h = dd(end, 30);
+Kp_av = dd(end, 31);
+lim_av = dd(end, 32);
+Kp_at = dd(end, 33);
+lim_at = dd(end, 34);
+
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3)) % vel ref
@@ -153,15 +184,17 @@ plot(dd(:,1), dd(:, 23)) % heading ref
 plot(dd(:,1), dd(:,20)) % vel linear
 plot(dd(:,1), dd(:,21)) % turnrate
 plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
+plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
 plot(dd(:,1), dd(:, 19)) % heading
-plot(dd(:,1), dd(:, 22)) % turnrate ref
+plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','heading (rad)', 'turnrate ref (rad/s)')
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)')  
 
 xlabel('Time (sec)')
-title('Square')
+title(sprintf('Heading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s', ...
+    Kp_h, alpha_h, Tau_h));
 xlim([dd(1, 1), dd(end, 1)])
 % 
 % h = figure;
@@ -173,6 +206,14 @@ xlim([dd(1, 1), dd(end, 1)])
 % xlim([-0.6, 0.8])
 % ylim([-0.2, 1.4])
 
+%%
+UseHeading = false;
 
+%turnrate controller values
+Kp_t = 0.6;
+tau_t = 0.18;
 
-
+Kp_at = 4;
+lim_at = 1;
+%%
+UseHeading = true;

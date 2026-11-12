@@ -69,6 +69,19 @@ float prevError_H = 0;
 float prevLead_H = 0;
 float prevAccLimVel = 0;
 float prevAccLimTurn = 0;
+float Kp_h = 0;
+float alpha_h = 0;
+float taud_h = 0;
+float Kp_t = 0;
+float TauI_t = 0;
+float Kp_av = 0;
+float lim_av = 0;
+float Kp_at = 0;
+float lim_at = 0;
+float Kp_v = 0;
+float tau_v = 0;
+
+
 
 
 UIntegrator TurnrateIntegrator;
@@ -109,6 +122,7 @@ typedef struct
   float headU;
   float accVel;
   float accTurn;
+  float ControllerVals[11];
 } LogData;
 //
 // allocate memory for data log in memory block 2 available only through malloc/new
@@ -142,6 +156,13 @@ void printLog()
   Serial.println("% 16-19 Pose (X,Y,Z,H) (m,m,m,rad)");
   Serial.println("% 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)");
   Serial.println("% 22  Desired turnrate (rad/s)");
+  Serial.println("% 23  Desired heading (rad)");
+  Serial.println("% 24-25 Controller Kp_v, TauI_v");
+  Serial.println("% 26-27 Controller Kp_t, TauI_t");
+  Serial.println("% 28-30 Controller Kp_h, alpha, TauI_h");
+  Serial.println("% 31-32 Controller Kp_av, lim_av");
+  Serial.println("% 33-34 Controller Kp_at, lim_at");
+
 
   for (int i = 0; i < logsCnt; i++)
   {
@@ -169,6 +190,17 @@ void printLog()
     Serial.print(" ");    Serial.print(d->poseVel[1],4);   // 21 (rad/s)
     Serial.print(" ");    Serial.print(d->desiredTurnrate, 2);  //22 (rad/s)
     Serial.print(" ");    Serial.print(d->desiredHeading, 2);   //23 (rad)
+    Serial.print(" ");    Serial.print(d->ControllerVals[0], 5);   //24 Kp_v
+    Serial.print(" ");    Serial.print(d->ControllerVals[1], 5);   //25 TauI_v
+    Serial.print(" ");    Serial.print(d->ControllerVals[2], 5);   //26 Kp_t
+    Serial.print(" ");    Serial.print(d->ControllerVals[3], 5);  //27 TauI_t
+    Serial.print(" ");    Serial.print(d->ControllerVals[4], 5);   //28 Kp_h
+    Serial.print(" ");    Serial.print(d->ControllerVals[5], 5);  //29 alpha_h
+    Serial.print(" ");    Serial.print(d->ControllerVals[6], 5);  //30 TauI_h
+    Serial.print(" ");    Serial.print(d->ControllerVals[7], 5);   //31 Kp_av
+    Serial.print(" ");    Serial.print(d->ControllerVals[8], 5);    //32 lim_av
+    Serial.print(" ");    Serial.print(d->ControllerVals[9], 5);   //33 Kp_at
+    Serial.print(" ");    Serial.print(d->ControllerVals[10], 5);   //34 lim_at
     Serial.println("");
     d++;
   }
@@ -213,6 +245,21 @@ void updateLog()
     logs[logsCnt].pose[2] = pose[2];
     logs[logsCnt].pose[3] = pose[3];
 
+    logs[logsCnt].ControllerVals[0] = Kp_v;
+    logs[logsCnt].ControllerVals[1] = tau_v;
+
+    logs[logsCnt].ControllerVals[2] = Kp_t;
+    logs[logsCnt].ControllerVals[3] = TauI_t;
+
+    logs[logsCnt].ControllerVals[4] = Kp_h;
+    logs[logsCnt].ControllerVals[5] = alpha_h;
+    logs[logsCnt].ControllerVals[6] = taud_h;
+
+    logs[logsCnt].ControllerVals[7] = Kp_av;
+    logs[logsCnt].ControllerVals[8] = lim_av;
+
+    logs[logsCnt].ControllerVals[9] = Kp_at;
+    logs[logsCnt].ControllerVals[10] = lim_at;
 
     logsCnt++;
   }
@@ -319,14 +366,15 @@ void controlUpdate()
   // P-Lead-controller, Heading -> motor velocity.
   // const float Kp_h = 3.7154; // without accLim
   // const float Kp_h = 2.8721; // With acclim
-  const float Kp_h = 2.9;
+  // const float Kp_h = 2.9;
+  Kp_h = 2.8;
   // // // // const float tau_h = 0.02;
   // const float alpha_h = 0.6824; // without accLim
   // const float alpha_h = 0.1957; // With acclim
-  const float alpha_h = 0.2; 
+  alpha_h = 0.5;
   // const float taud_h = 0.2751; // without accLim
   // const float taud_h = 0.411;
-  const float taud_h = 0.1; // With acclim
+  taud_h = 0.3; // With acclim
   // const float taud_h = 0.1; // With acclim
   // const float wc = 5.5;
   // const float alpha_h = (1/(wc*taud_h))*(1/(wc*taud_h));
@@ -370,9 +418,13 @@ void controlUpdate()
   // const float Kp_t = 0.04;
   // const float TauI_t = 0.02;
 
-  const float Kp_t = 0.46; 
-  const float TauI_t = 0.25;
+  // Kp_t = 0.46; 
+  TauI_t = 0.18; // old was 0.165
 
+  Kp_t = 0.43;
+
+  // Kp_t = 0.2;
+  // TauI_t = 0.1;
   // calculate control error:
   float error_T = turnRef-poseVel[1]; // desired - current
 
@@ -392,41 +444,21 @@ void controlUpdate()
 
 
   // Acceleration Limit Velocity
-  const float Kp_av = 25;
-  const float lim_av = 2;
+  Kp_av = 25;
+  lim_av = 2;
   float error_av = velRef - prevAccLimVel;
 
-  // P_term_AV_int = error_av * Kp_av;
-
-  // if (P_term_AV_int > lim_av){
-  //   P_term_AV_int = lim_av;
-  // } else if(P_term_AV_int < -lim_av){
-  //   P_term_AV_int = -lim_av;
-  // }
-    
-  // velRef = AccLimVel.integrate();
-
   float accVel = constrain(error_av * Kp_av, -lim_av, lim_av);
-  P_term_AV_int = accVel; 
+  P_term_AV_int = accVel;
   velRef = AccLimVel.integrate();
   
   prevAccLimVel = velRef;
 
 
   // Acceleration Limit Turnrate
-  const float Kp_at = 4;
-  const float lim_at = 1;
+  Kp_at = 4;
+  lim_at = 0.6;
   float error_at = turnRef - prevAccLimTurn;
-
-  // P_term_AT_int = error_at * Kp_at;
-
-  // if (P_term_AT_int > lim_at){
-  //   P_term_AT_int = lim_at;
-  // } else if (P_term_AT_int < -lim_at){
-  //   P_term_AT_int = -lim_at;
-  // }
-    
-  // turnRef = AccLimTurn.integrate();
 
   float accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
   P_term_AT_int = accTurn;
@@ -472,8 +504,8 @@ void controlUpdate()
   // const float TauI = 0.033;
 
   //
-  const float Kp_v = 0.0075;
-  const float tau_v = 0.035;
+  Kp_v = 0.0075;
+  tau_v = 0.035;
 
   // calculate control error:
   float error_L = velRefL-velLeft; 
@@ -584,6 +616,8 @@ void loop( void )
       // TwoStepMeters();
       // Square();
       TurnrateTest();
+      // FinalChallenge();
+      // HeadingTest();
 
       //
       if (state > 0)

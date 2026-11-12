@@ -151,7 +151,10 @@ alp = 1/(wc*td)^2
 
 % close all;
 % Square
-dd = load('logs\device-monitor-261106-120711.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261106-120711.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
+% dd = load('logs\device-monitor-261111-105951.log'); % use the filename and directory of your logfile. % best heading controller
+dd = load('logs\device-monitor-261111-120025.log');
 
 t = dd(:,1);
 gyroTurnrate = dd(:,21);
@@ -162,6 +165,18 @@ windowSamples = round(Fs*windowTime);
 gyroDespiked = movmedian(gyroTurnrate, windowSamples, 'omitnan');
 gyroSmooth = movmean(gyroDespiked, windowSamples, 'omitnan');
 
+Kp_v = dd(end, 24);
+Tau_v = dd(end, 25);
+Kp_t = dd(end, 26);
+Tau_t = dd(end, 27);
+Kp_h = dd(end, 28);
+alpha_h = dd(end, 29);
+Tau_h = dd(end, 30);
+Kp_av = dd(end, 31);
+lim_av = dd(end, 32);
+Kp_at = dd(end, 33);
+lim_at = dd(end, 34);
+
 h = figure;
 hold on
 plot(dd(:,1), dd(:, 3)) % vel ref
@@ -170,15 +185,16 @@ plot(dd(:,1), dd(:,20)) % vel linear
 plot(dd(:,1), dd(:,21)) % turnrate
 plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
 plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
-% plot(dd(:,1), dd(:, 19)) % heading
+plot(dd(:,1), dd(:, 19)) % heading
 plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'turn ref (rad/s)') % 'heading (rad)', 
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)')  
 
 xlabel('Time (sec)')
-title('Circle')
+% title(sprintf('Heading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s', Kp_h, alpha_h, Tau_h));
+title(sprintf('Turnrate controller: K_p = %.4f, \\tau_{i,t} = %.4f s, Kp_a = %.2f, lim_a = %.2f', Kp_t, Tau_t, Kp_at, lim_at));
 xlim([dd(1, 1), dd(end, 1)])
 % 
 % h = figure;
@@ -199,3 +215,5 @@ tau_t = 0.18;
 
 Kp_at = 4;
 lim_at = 1;
+%%
+UseHeading = true;
