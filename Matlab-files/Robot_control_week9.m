@@ -145,8 +145,15 @@ alp = 1/(wc*td)^2
 % 14-15 Motor current (left, right) (A)
 % 16-19 Pose (X,Y,Z,H) (m,m,m,rad)
 % 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)
-% 22    desired turnrate (rad/s)
-% 23    desired heading (rad)
+% 22  Desired turnrate (rad/s)
+% 23  Desired heading (rad)
+% 24-25 Controller Kp_v, TauI_v
+% 26-27 Controller Kp_t, TauI_t
+% 28-30 Controller Kp_h, alpha, TauI_h
+% 31-32 Controller Kp_av, lim_av
+% 33-34 Controller Kp_at, lim_at
+% 35-36  velRef,turnRef after Acceleration limit (m/s), (rad/s)
+% 37-38  Acceleration velocity, turnrate (m/s)
 
 
 % close all;
@@ -154,7 +161,10 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261106-120711.log'); % use the filename and directory of your logfile.
 % dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
 % dd = load('logs\device-monitor-261111-105951.log'); % use the filename and directory of your logfile. % best heading controller
-dd = load('logs\device-monitor-261111-120025.log');
+% dd = load('logs\device-monitor-261111-120025.log');
+dd = load('logs\device-monitor-261118-115631.log');
+
+
 
 t = dd(:,1);
 gyroTurnrate = dd(:,21);
@@ -179,22 +189,26 @@ lim_at = dd(end, 34);
 
 h = figure;
 hold on
-plot(dd(:,1), dd(:, 3)) % vel ref
-plot(dd(:,1), dd(:, 23)) % heading ref
-plot(dd(:,1), dd(:,20)) % vel linear
-plot(dd(:,1), dd(:,21)) % turnrate
-plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
+plot(dd(:,1), dd(:, 3), 'LineWidth', 1.5) % vel ref
+plot(dd(:,1), dd(:, 23), 'LineWidth', 1.5) % heading ref
+plot(dd(:,1), dd(:,20), 'LineWidth', 1.5) % vel linear
+plot(dd(:,1), dd(:,21), 'LineWidth', 1.5) % turnrate
+plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B, 'LineWidth', 1.5) %turnrate odometry
 plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
-plot(dd(:,1), dd(:, 19)) % heading
+plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5) % heading
 plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
+plot(dd(:,1), dd(:, 35),'LineWidth', 1.5) % vel ref after acclim
+plot(dd(:,1), dd(:, 37)/10,'LineWidth', 1.5) % accVel
+
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)')  
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'acceleration')  
 
 xlabel('Time (sec)')
 % title(sprintf('Heading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s', Kp_h, alpha_h, Tau_h));
-title(sprintf('Turnrate controller: K_p = %.4f, \\tau_{i,t} = %.4f s, Kp_a = %.2f, lim_a = %.2f', Kp_t, Tau_t, Kp_at, lim_at));
+% title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
+title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
 % h = figure;

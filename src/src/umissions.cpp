@@ -561,14 +561,39 @@ void TurnrateTest()
       {
         float turnRadius = 0.5;
         useHeadingCtrl = false;
+        useTurnrateCtrl = true;
         desiredVelocity = 0.75;  // should be in meters/sec
         desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
         endTime = time_sec + 0.75*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        state = 13;
+      }
+      break;
+    case 13: // 
+      if (time_sec > endTime) // turn to initilize cricle
+      {
+        desiredTurnrate = 0;
+        desiredVelocity = 0.3;  // should be in meters/sec
+        desiredHeading = 2.9; // 
+        useHeadingCtrl = true;
+        useTurnrateCtrl = false;
+
+        endTime = time_sec + 0.5;
+        state = 14;
+      }
+      break;
+    case 14: // 
+      if (time_sec > endTime) // drive for 1 m
+      {
+        
+        desiredVelocity = 0.75;  // should be in meters/sec
+        // desiredHeading = M_PI;
+        // useHeadingCtrl = true;
+
+        endTime = time_sec + 1.4/desiredVelocity; // approximatly 1.5m
         state = 100;
       }
       break;
-
     case 100:
       if (time_sec > endTime)
       {
@@ -655,6 +680,73 @@ void HeadingTest()
       {
         finished();
       }
+      break;
+  }
+}
+
+
+void VelTest()
+{ 
+  bool button;
+  switch (state)
+  { // run mission, initial value
+    case 0: // State 0 is just inactive, waiting for the start signal.
+      button = digitalReadFast(PIN_START_BUTTON);
+      if (button or robot.missionStart)
+      { // starting by a short time to get zero velocity data to the log
+        // reset for new run
+        start();
+        
+        desiredVelocity = 0;
+        endTime = time_sec + 0.020; // new state to end after 20ms
+        state = 10;
+      }
+      break;
+    case 10: // Waiting for first step (zero velocity to log) to finish.
+      if (time_sec > endTime)
+      { // change to next values - drive
+        desiredVelocity = 1.3;
+        endTime = time_sec + 0.6 ; // ~ 0.5 second
+        state = 11;
+      }
+      break;
+    case 11: // First step
+      if (time_sec > endTime)
+      { // change to next values
+        desiredVelocity = 0.8;
+        endTime = time_sec + 0.3;
+        state = 12;
+      }
+      break;
+    case 12: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredVelocity = 0.3;
+        endTime = time_sec + 0.3;
+        state = 100;
+      }
+      break;
+    case 13: // Second step
+      // test if this state is finished
+      if (time_sec > endTime)
+      { // change to next values
+        desiredVelocity = 0.3;
+        endTime = time_sec + 0.3;
+        state = 100;
+      }
+      break;
+    case 100: // Maintain last step
+      // stop after end time
+      if (time_sec > endTime)
+      { // stop, but continue logging for a while (0.3 sec)
+        stop(0.3); // actually sets state to 999 (i.e. default:)
+      }
+      break;
+    default: // Hold until finished
+      // this state is needed to enable a new start
+      if (time_sec > endTime)
+        finished();
       break;
   }
 }
