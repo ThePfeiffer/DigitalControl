@@ -385,18 +385,28 @@ void controlUpdate()
   // const float Kp_h = 3.7154; // without accLim
   // const float Kp_h = 2.8721; // With acclim
   // const float Kp_h = 2.9;
-  Kp_h = 2.8; // 11.6V
+  // Kp_h = 2.8; // 11.6V
   // Kp_h = 2.5;
   // // // // const float tau_h = 0.02;
   // const float alpha_h = 0.6824; // without accLim
   // const float alpha_h = 0.1957; // With acclim
-  alpha_h = 0.5; // 11.6V
+  // alpha_h = 0.5; // 11.6V
   // const float taud_h = 0.2751; // without accLim
   // const float taud_h = 0.411;
-  taud_h = 0.3; // With acclim // 11.6V
+  // taud_h = 0.3; // With acclim // 11.6V
   // const float taud_h = 0.1; // With acclim
   // const float wc = 5.5;
   // const float alpha_h = (1/(wc*taud_h))*(1/(wc*taud_h));
+
+  // good before velocity control change
+  // Kp_h = 2.8; // 11.6V
+  // alpha_h = 0.5; // 11.6V
+  // taud_h = 0.3; // With acclim // 11.6V
+
+  Kp_h = 2.8; // 
+  alpha_h = 0.09; // 
+  taud_h = 0.6; // 
+  
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -459,6 +469,8 @@ void controlUpdate()
   turnRef = P_term_T + I_term_T;
   } else {}
 
+
+
   // calculate actual turnrate
   turnRef =  turnRef * wheelBase/2;
 
@@ -479,15 +491,17 @@ void controlUpdate()
   // ---------------------------------------------
   // Acceleration Limit Turnrate
   // ---------------------------------------------
-  // Kp_at = 4;
-  // lim_at = 0.6;
-  // float error_at = turnRef - prevAccLimTurn;
+  Kp_at = 10;
+  lim_at = 0.6*2/wheelBase; // acceleration in rad/s
+  float error_at = turnRef - prevAccLimTurn;
 
-  // accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
-  // P_term_AT_int = accTurn;
-  // turnRef = AccLimTurn.integrate();
+  accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
+  P_term_AT_int = accTurn;
+  turnRef = AccLimTurn.integrate();
 
-  // prevAccLimTurn = turnRef;
+  prevAccLimTurn = turnRef;
+
+
 
   // ---------------------------------------------
   // Mixer
@@ -659,8 +673,8 @@ void loop( void )
       // Square();
       // TurnrateTest();
       // FinalChallenge();
-      // HeadingTest();
-      VelTest();
+      HeadingTest();
+      // VelTest();
 
       //
       if (state > 0)

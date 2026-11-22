@@ -638,7 +638,7 @@ void HeadingTest()
         desiredHeading = 0;
         useHeadingCtrl = true;
 
-        endTime = time_sec + 2/desiredVelocity; // approximatly 1m
+        endTime = time_sec + 1/desiredVelocity; // approximatly 1m
         state = 11;
       }
       break;
@@ -648,7 +648,7 @@ void HeadingTest()
       {
         
         desiredVelocity = 0.3;  // should be in meters/sec
-        desiredHeading = -0.305;
+        desiredHeading = -0.9;
         // desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
         endTime = time_sec + 1;

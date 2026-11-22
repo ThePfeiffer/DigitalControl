@@ -13,8 +13,10 @@ Ts = 0.010;
 B = 0.145;  
 
 %velocity controller values
-Kp_v = 0.0075;
-tau_v = 0.035;
+% Kp_v = 0.0075;
+% tau_v = 0.035;
+Kp_v = 0.033;
+tau_v = 0.028;
 
 %turnrate controller values
 Kp_t = 0.35;
@@ -22,7 +24,7 @@ tau_t = 0.02;
 
 % acc limit
 Kp_av = 25;
-lim_av = 2;
+lim_av = 5;
 Kp_at = 4;
 lim_at = 1.4;
 
@@ -162,7 +164,10 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
 % dd = load('logs\device-monitor-261111-105951.log'); % use the filename and directory of your logfile. % best heading controller
 % dd = load('logs\device-monitor-261111-120025.log');
-dd = load('logs\device-monitor-261118-115631.log');
+% dd = load('logs\device-monitor-261118-115631.log'); % velocity controller
+
+filename = '261118-122550.log'
+dd = load(strcat('logs\device-monitor-',filename));
 
 
 
@@ -198,17 +203,19 @@ plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
 plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5) % heading
 plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
 plot(dd(:,1), dd(:, 35),'LineWidth', 1.5) % vel ref after acclim
+plot(dd(:,1), dd(:, 36)*2/B,'LineWidth', 1.5) % turn ref after acclim
 plot(dd(:,1), dd(:, 37)/10,'LineWidth', 1.5) % accVel
+plot(dd(:,1), dd(:, 38)/10,'LineWidth', 1.5) % accTurn
 
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'acceleration')  
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'turnRef acclim', 'accVel', 'accTurn')  
 
 xlabel('Time (sec)')
-% title(sprintf('Heading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s', Kp_h, alpha_h, Tau_h));
+title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
 % title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
-title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
+% title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
 % h = figure;
