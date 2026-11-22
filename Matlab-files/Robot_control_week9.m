@@ -74,7 +74,6 @@ a = double(solve(-pi + deg2rad(gamma_M) == deg2rad(phase) + asin((1-a)/(1+a)), a
 alpha = a
 
 td = 1/(wc*sqrt(alpha)) % get Lead-time constant from Alpha
-
 CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of heading controller
 
 % Evaluate the open-loop transfer function at s = j*wc
@@ -166,10 +165,8 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261111-120025.log');
 % dd = load('logs\device-monitor-261118-115631.log'); % velocity controller
 
-filename = '261118-122550.log'
+filename = '261122-121309.log'
 dd = load(strcat('logs\device-monitor-',filename));
-
-
 
 t = dd(:,1);
 gyroTurnrate = dd(:,21);
@@ -180,17 +177,10 @@ windowSamples = round(Fs*windowTime);
 gyroDespiked = movmedian(gyroTurnrate, windowSamples, 'omitnan');
 gyroSmooth = movmean(gyroDespiked, windowSamples, 'omitnan');
 
-Kp_v = dd(end, 24);
-Tau_v = dd(end, 25);
-Kp_t = dd(end, 26);
-Tau_t = dd(end, 27);
-Kp_h = dd(end, 28);
-alpha_h = dd(end, 29);
-Tau_h = dd(end, 30);
-Kp_av = dd(end, 31);
-lim_av = dd(end, 32);
-Kp_at = dd(end, 33);
-lim_at = dd(end, 34);
+Kp_v = dd(end, 24);Tau_v = dd(end, 25);Kp_t = dd(end, 26);
+Tau_t = dd(end, 27);Kp_h = dd(end, 28);alpha_h = dd(end, 29);
+Tau_h = dd(end, 30);Kp_av = dd(end, 31);lim_av = dd(end, 32);
+Kp_at = dd(end, 33);lim_at = dd(end, 34);
 
 h = figure;
 hold on
@@ -210,11 +200,11 @@ plot(dd(:,1), dd(:, 38)/10,'LineWidth', 1.5) % accTurn
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'turnRef acclim', 'accVel', 'accTurn')  
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'turnRef acclim', 'accVel / 10', 'accTurn/ 10')  
 
 xlabel('Time (sec)')
-title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
-% title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
+% title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
+title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
 % title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
@@ -224,17 +214,51 @@ xlim([dd(1, 1), dd(end, 1)])
 % xlabel('X')
 % ylabel('Y')
 % title('pose X, Y')
-% xlim([-0.6, 0.8])
-% ylim([-0.2, 1.4])
+% % xlim([-0.6, 0.8])
+% % ylim([-0.2, 1.4])
+%% Velocity controller values
 
-%%
-UseHeading = false;
+Kp_v = 0.02;
+tau_v = 0.04;
 
-%turnrate controller values
-Kp_t = 0.6;
-tau_t = 0.18;
+Kp_av = 25;
+lim_av = 5;
 
-Kp_at = 4;
-lim_at = 1;
-%%
+%% Heading controller values
 UseHeading = true;
+headRef = -pi/2;
+velRef = 0.5;
+
+Kp_h = 7.5;
+Tau_h = 0.08;
+alpha_h = Ts/Tau_h + 0.01
+
+alpha_h*Tau_h
+Ts < alpha_h*Tau_h
+
+CD_Head = minreal(tf([Tau_h, 1],[alpha_h*Tau_h, 1])); % transfer function for D-term of heading controller
+
+Kp_at = 25;
+lim_at = 2;
+
+%% turnrate controller values
+
+Kp_v = 0.02;
+tau_v = 0.04;
+
+Kp_av = 25;
+lim_av = 5;
+%%
+UseZOH = true;
+UseHeading = false;
+TurnRadius = 0.5;
+turnRef = 2;
+velRef = turnRef*TurnRadius;
+
+Kp_at = 25;
+lim_at = 2;
+
+Kp_t = 0.7;
+tau_t = 0.035;
+% tau_t = 0.01;
+

@@ -403,9 +403,9 @@ void controlUpdate()
   // alpha_h = 0.5; // 11.6V
   // taud_h = 0.3; // With acclim // 11.6V
 
-  Kp_h = 2.8; // 
-  alpha_h = 0.09; // 
-  taud_h = 0.6; // 
+  Kp_h = 7.5; // 
+  taud_h = 0.08; //
+  alpha_h = 0.135; // 
   
 
   // calculate control error:
@@ -449,12 +449,16 @@ void controlUpdate()
 
   // Kp_t = 0.46; 
   // Kp_t = 0.43; // 11.6V
-  Kp_t = 0.4; // 12.5V
+  // Kp_t = 0.4; // 12.5V
   // TauI_t = 0.165; // old
-  TauI_t = 0.18;  // 11.6V
-
+  // TauI_t = 0.18;  // 11.6V
+  
   // Kp_t = 0.2;
   // TauI_t = 0.1;
+
+  Kp_t = 0.7;
+  TauI_t = 0.12;
+
   // calculate control error:
   float error_T = turnRef-poseVel[1]; // desired - current
 
@@ -470,9 +474,11 @@ void controlUpdate()
   } else {}
 
 
-
+  // ---------------------------------------------
   // calculate actual turnrate
-  turnRef =  turnRef * wheelBase/2;
+  // ---------------------------------------------
+  turnRef = turnRef * wheelBase/2;
+  
 
 
   // ---------------------------------------------
@@ -491,8 +497,8 @@ void controlUpdate()
   // ---------------------------------------------
   // Acceleration Limit Turnrate
   // ---------------------------------------------
-  Kp_at = 10;
-  lim_at = 0.6*2/wheelBase; // acceleration in rad/s
+  Kp_at = 25;
+  lim_at = 2; //*2/wheelBase; // acceleration in rad/s^2
   float error_at = turnRef - prevAccLimTurn;
 
   accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
@@ -671,10 +677,10 @@ void loop( void )
       // OneStepMeters();
       // TwoStepMeters();
       // Square();
-      // TurnrateTest();
-      // FinalChallenge();
-      HeadingTest();
+      TurnrateTest();
+      // HeadingTest();
       // VelTest();
+      // FinalChallenge();
 
       //
       if (state > 0)

@@ -536,11 +536,11 @@ void TurnrateTest()
       if (time_sec > endTime) // drive for 1 m
       {
         
-        desiredVelocity = 0.75;  // should be in meters/sec
+        desiredVelocity = 1.1;  // should be in meters/sec
         desiredHeading = 0;
         useHeadingCtrl = true;
 
-        endTime = time_sec + 0.9/desiredVelocity; // approximatly 1m
+        endTime = time_sec + 0.8/desiredVelocity; // approximatly 1m
         state = 11;
       }
       break;
@@ -548,11 +548,23 @@ void TurnrateTest()
       if (time_sec > endTime) // turn to initilize cricle
       {
         
-        desiredVelocity = 0.3;  // should be in meters/sec
-        desiredHeading = -0.9; // -0.305
+        desiredVelocity = 0.6;  // should be in meters/sec
+        desiredHeading = 0; // -0.305
         useHeadingCtrl = true;
 
-        endTime = time_sec + 0.5;
+        endTime = time_sec + 0.15/desiredVelocity;
+        state = 111;
+      }
+      break;
+    case 111: // 
+      if (time_sec > endTime) // turn to initilize cricle
+      {
+        
+        desiredVelocity = 0.5;  // should be in meters/sec
+        desiredHeading = -0.7; // -0.305
+        useHeadingCtrl = true;
+
+        endTime = time_sec + 0.6;
         state = 12;
       }
       break;
@@ -562,19 +574,19 @@ void TurnrateTest()
         float turnRadius = 0.5;
         useHeadingCtrl = false;
         useTurnrateCtrl = true;
-        desiredVelocity = 0.75;  // should be in meters/sec
+        desiredVelocity = 0.9;  // should be in meters/sec
         desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
-        endTime = time_sec + 0.75*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        endTime = time_sec + 0.73 * 2*M_PI/desiredTurnrate ; // ~ revolution
         state = 13;
       }
       break;
     case 13: // 
-      if (time_sec > endTime) // turn to initilize cricle
+      if (time_sec > endTime) // turn to end circle
       {
         desiredTurnrate = 0;
-        desiredVelocity = 0.3;  // should be in meters/sec
-        desiredHeading = 2.9; // 
+        desiredVelocity = 0.5;  // should be in meters/sec
+        desiredHeading = 2.8; // 
         useHeadingCtrl = true;
         useTurnrateCtrl = false;
 
@@ -583,14 +595,14 @@ void TurnrateTest()
       }
       break;
     case 14: // 
-      if (time_sec > endTime) // drive for 1 m
+      if (time_sec > endTime) // 
       {
         
-        desiredVelocity = 0.75;  // should be in meters/sec
+        desiredVelocity = 1;  // should be in meters/sec
         // desiredHeading = M_PI;
         // useHeadingCtrl = true;
 
-        endTime = time_sec + 1.4/desiredVelocity; // approximatly 1.5m
+        endTime = time_sec + 1.32/desiredVelocity; // approximatly 1.5m
         state = 100;
       }
       break;
@@ -647,11 +659,11 @@ void HeadingTest()
       if (time_sec > endTime)
       {
         
-        desiredVelocity = 0.3;  // should be in meters/sec
-        desiredHeading = -0.9;
+        desiredVelocity = 0.5;  // should be in meters/sec
+        desiredHeading = 0;
         // desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
-        endTime = time_sec + 1;
+        endTime = time_sec + 0.15;
         state = 12;
       }
       break;
@@ -664,7 +676,7 @@ void HeadingTest()
         desiredHeading = -M_PI/2;
         // desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
-        endTime = time_sec + 1.25;
+        endTime = time_sec + 1.5;
         state = 100;
       }
       break;
