@@ -39,7 +39,7 @@ CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of 
 model = 'Robot_model_Heading_control';
 load_system(model);
 open_system(model);
-%
+%%
 UseZOH = false;
 useI = false;
 UseHeading = true;
@@ -165,7 +165,8 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261111-120025.log');
 % dd = load('logs\device-monitor-261118-115631.log'); % velocity controller
 
-filename = '261122-121309.log'
+% filename = '261122-121309.log' % Good run on the track 
+filename = '261125-092330.log'
 dd = load(strcat('logs\device-monitor-',filename));
 
 t = dd(:,1);
@@ -203,8 +204,8 @@ grid on
 legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'turnRef acclim', 'accVel / 10', 'accTurn/ 10')  
 
 xlabel('Time (sec)')
-% title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
-title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
+title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
+% title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
 % title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
@@ -228,9 +229,13 @@ lim_av = 5;
 UseHeading = true;
 headRef = -pi/2;
 velRef = 0.5;
+step_time = 0.3;
+stop_time = 1.5;
 
-Kp_h = 7.5;
-Tau_h = 0.08;
+% Kp_h = 7.5;
+Kp_h = 10;
+% Tau_h = 0.08;
+Tau_h = 0.06;
 alpha_h = Ts/Tau_h + 0.01
 
 alpha_h*Tau_h
@@ -241,19 +246,14 @@ CD_Head = minreal(tf([Tau_h, 1],[alpha_h*Tau_h, 1])); % transfer function for D-
 Kp_at = 25;
 lim_at = 2;
 
-%% turnrate controller values
-
-Kp_v = 0.02;
-tau_v = 0.04;
-
-Kp_av = 25;
-lim_av = 5;
-%%
+%% Turnrate controller values
 UseZOH = true;
 UseHeading = false;
 TurnRadius = 0.5;
 turnRef = 2;
 velRef = turnRef*TurnRadius;
+step_time = 0.25;
+stop_time = 1.5;
 
 Kp_at = 25;
 lim_at = 2;

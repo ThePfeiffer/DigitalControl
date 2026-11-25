@@ -335,100 +335,113 @@ void TwoStepMeters()
 }
 
 void FinalChallenge()
-{ // this function is called at every sample time
-  // and should never wait in a loop.
-  // Update variables as needed and return.
+{
   bool button;
-  float turnRadius = 0.5;
-  //
-  // this is a state machine
-  // state 0: wait for start button press
-  // other states are part of a sequence
+
   switch (state)
-  { // run mission, initial value
-    case 0: // State 0 is just inactive, waiting for the start signal.
+  {
+    case 0:
       button = digitalReadFast(PIN_START_BUTTON);
+
       if (button or robot.missionStart)
-      { // starting by a short time to get zero velocity data to the log
-        // reset for new run
-        start();
-        // Prepare next state
-        desiredVelocity = 0; // reference value to the controller
+      {
+        start(); // initialize mission
+
+        desiredVelocity = 0;
+        desiredHeading = 0;
         desiredTurnrate = 0;
 
-        // to get start the log with no velocity
-        endTime = time_sec + 0.020; // new state to end after 20ms
+        endTime = time_sec + 0.520; // wait for initialization
         state = 10;
       }
       break;
-    case 10: // Drive straight for 1m
-      if (time_sec > endTime)
-      { // change to next values - drive straight for 1 m.
-        desiredVelocity = 1;  // should be in meters/sec
-        desiredTurnrate = 0;  // should be in rad/s
-        desiredHeading = 0;
-        // useHeadingCtrl = true;
 
-        endTime = time_sec + 0.9/desiredVelocity; // ~ 1 meter
-        state = 100;
+    case 10: // 
+      if (time_sec > endTime) // drive for 1 m
+      {
+        
+        desiredVelocity = 1.1;  // should be in meters/sec
+        desiredHeading = 0;
+        useHeadingCtrl = true;
+
+        endTime = time_sec + 0.8/desiredVelocity; // approximatly 1m
+        state = 11;
       }
       break;
-    case 11: // Turn right to align with circle
-      if (time_sec > endTime)
-      { // change to next values
-        turnRadius = 0.2;
-        desiredVelocity = 1;  // should be in meters/sec
-        desiredTurnrate = -desiredVelocity/turnRadius; // rad/s
+    case 11: // 
+      if (time_sec > endTime) // turn to initilize cricle
+      {
+        
+        desiredVelocity = 0.6;  // should be in meters/sec
+        desiredHeading = 0; // -0.305
+        useHeadingCtrl = true;
 
-        endTime = time_sec + 0.1*2*M_PI/abs(desiredTurnrate); // ~ 0.1 revolution
+        endTime = time_sec + 0.15/desiredVelocity;
         state = 12;
       }
       break;
-    case 12: // Drive counter clock-wise in circle with 0.5m radius
-      if (time_sec > endTime)
-      { // change to next values - drive
-        turnRadius = 0.5;
-        desiredVelocity = 1;  // should be in meters/sec
-        desiredTurnrate = desiredVelocity/turnRadius; // rad/s
+    case 12: // 
+      if (time_sec > endTime) // turn to initilize cricle
+      {
+        
+        desiredVelocity = 0.5;  // should be in meters/sec
+        desiredHeading = -0.7; // -0.305
+        useHeadingCtrl = true;
 
-        endTime = time_sec + 0.8*2*M_PI/desiredTurnrate ; // ~ 0.9 revolution
+        endTime = time_sec + 0.50;
         state = 13;
       }
       break;
-    case 13: // turn right to align with straight line
+    case 13: // turn in circle with diameter 1m
       if (time_sec > endTime)
-      { // change to next values - drive
-        turnRadius = 0.2;
-        desiredVelocity = 1;  // should be in meters/sec
-        desiredTurnrate = -desiredVelocity/turnRadius; // rad/s
+      {
+        float turnRadius = 0.49;
+        useHeadingCtrl = false;
+        useTurnrateCtrl = true;
+        desiredVelocity = 0.9;  // should be in meters/sec
+        desiredTurnrate = desiredVelocity/turnRadius; // rad/s
 
-        endTime = time_sec + 0.1*2*M_PI/abs(desiredTurnrate); // ~ 0.1 revolution
+        endTime = time_sec + 0.73 * 2*M_PI/desiredTurnrate ; // ~ revolution
         state = 14;
       }
       break;
-    case 14: // Drive straight for 1.5m
-      if (time_sec > endTime)
-      { // change to next values - drive
-        desiredVelocity = 1;  // should be in meters/sec
-        desiredTurnrate = 0;  // should be in rad/s
-        desiredHeading = M_PI; // rad
-        // useHeadingCtrl = true;
+    case 14: // 
+      if (time_sec > endTime) // turn to end circle
+      {
+        desiredTurnrate = 0;
+        desiredVelocity = 0.5;  // should be in meters/sec
+        desiredHeading = 2.8; // 
+        useHeadingCtrl = true;
+        useTurnrateCtrl = false;
+
+        endTime = time_sec + 0.5;
+        state = 15;
+      }
+      break;
+    case 15: // 
+      if (time_sec > endTime) // 
+      {
         
-        endTime = time_sec + 1.5/desiredVelocity; 
+        desiredVelocity = 1;  // should be in meters/sec
+        // desiredHeading = M_PI;
+        // useHeadingCtrl = true;
+
+        endTime = time_sec + 1.31/desiredVelocity; // approximatly 1.5m
         state = 100;
       }
       break;
-    case 100: // Maintain last step
-      // stop after end time
+    case 100:
       if (time_sec > endTime)
-      { // stop, but continue logging for a while (0.3 sec)
-        stop(0.3); // actually sets state to 999 (i.e. default:)
+      {
+        stop(0.5);
       }
       break;
-    default: // Hold until finished
-      // this state is needed to enable a new start
+
+    default:
       if (time_sec > endTime)
+      {
         finished();
+      }
       break;
   }
 }
@@ -527,7 +540,7 @@ void TurnrateTest()
         desiredHeading = 0;
         desiredTurnrate = 0;
 
-        endTime = time_sec + 0.020; // wait for initialization
+        endTime = time_sec + 0.520; // wait for initialization
         state = 10;
       }
       break;
@@ -565,7 +578,7 @@ void TurnrateTest()
         useHeadingCtrl = true;
 
         endTime = time_sec + 0.6;
-        state = 12;
+        state = 100;
       }
       break;
     case 12: // turn in circle with diameter 1m

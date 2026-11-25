@@ -403,9 +403,10 @@ void controlUpdate()
   // alpha_h = 0.5; // 11.6V
   // taud_h = 0.3; // With acclim // 11.6V
 
-  Kp_h = 7.5; // 
-  taud_h = 0.08; //
-  alpha_h = 0.135; // 
+  Kp_h = 8.5; // 
+  taud_h = 0.05; //
+  // alpha_h = 0.135; //
+  alpha_h = sampleTimeUs*pow10(-6) /taud_h + 0.01;
   
 
   // calculate control error:
@@ -677,10 +678,10 @@ void loop( void )
       // OneStepMeters();
       // TwoStepMeters();
       // Square();
-      TurnrateTest();
+      // TurnrateTest();
       // HeadingTest();
       // VelTest();
-      // FinalChallenge();
+      FinalChallenge();
 
       //
       if (state > 0)
