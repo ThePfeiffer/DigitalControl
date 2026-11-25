@@ -22,10 +22,11 @@ hold on
 plot(dd(:,1), dd(:,8)/100)
 plot(dd(:,1), dd(:,14))
 grid on
-legend('motor voltage', 'motor velocity / 100', 'motor current')
+legend('motor voltage (V)', 'motor velocity (rad/s) / 100', 'motor current (A)', Location='northwest')
 xlabel('Time (sec)')
 title('Left motor, TwoStep')
 xlim([dd(1, 1), dd(end, 1)])
+ylim([-1, 7])
 % saveas(gcf, 'test_run.png')
 
 
@@ -37,10 +38,11 @@ hold on
 plot(dd(:,1), dd(:,9)/100)
 plot(dd(:,1), dd(:,15))
 grid on
-legend('motor voltage', 'motor velocity / 100', 'motor current')
+legend('motor voltage (V)', 'motor velocity (rad/s) / 100', 'motor current (A)', Location='northwest')
 xlabel('Time (sec)')
 title('Right motor, TwoStep')
 xlim([dd(1, 1), dd(end, 1)])
+ylim([-1, 7])
 
 % Spike
 dd = load('Basebot_6 project\DigitalControl\logs\device-monitor-260909-100551_Spike.log'); % use the filename and directory of your logfile.
@@ -53,10 +55,27 @@ plot(dd(:,1), dd(:,8)/100)
 plot(dd(:,1), dd(:,14))
 plot(dd(:,1), [0; diff(dd(:, 6))])
 grid on
-legend('motor voltage', 'motor velocity / 100', 'motor current', 'change in encoder count')
+legend('motor voltage (V)', 'motor velocity (rad/s) / 100', 'motor current (A)', 'change in encoder count')
 xlabel('Time (sec)')
 title('Left motor, Spike')
+% xlim([0.015, 0.05])
+xlim([dd(1, 1), dd(end, 1)])
+ylim([-2, 7])
+
+h = figure;
+hold off
+plot(dd(:,1), dd(:,4))
+hold on
+plot(dd(:,1), dd(:,8)/100)
+plot(dd(:,1), dd(:,14))
+plot(dd(:,1), [0; diff(dd(:, 6))])
+grid on
+legend('motor voltage (V)', 'motor velocity (rad/s) / 100', 'motor current (A)', 'change in encoder count')
+xlabel('Time (sec)')
+title('Left motor, First Spike')
 xlim([0.015, 0.05])
+% xlim([dd(1, 1), dd(end, 1)])
+ylim([-2, 7])
 
 dd = load('Basebot_6 project\DigitalControl\logs\device-monitor-260909-100551_Spike.log'); % use the filename and directory of your logfile.
 h = figure;
@@ -71,6 +90,7 @@ legend('motor voltage', 'motor velocity / 100', 'motor current', 'change in enco
 xlabel('Time (sec)')
 title('Right motor, Spike')
 xlim([dd(1, 1), dd(end, 1)])
+ylim([-2, 7])
 
 %%
 % Calculate motor values (from left motor)

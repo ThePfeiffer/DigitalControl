@@ -13,8 +13,10 @@ Ts = 0.010;
 B = 0.145;  
 
 %velocity controller values
-Kp_v = 0.0075;
-tau_v = 0.035;
+% Kp_v = 0.0075;
+% tau_v = 0.035;
+Kp_v = 0.033;
+tau_v = 0.028;
 
 %turnrate controller values
 Kp_t = 0.35;
@@ -22,7 +24,7 @@ tau_t = 0.02;
 
 % acc limit
 Kp_av = 25;
-lim_av = 2;
+lim_av = 5;
 Kp_at = 4;
 lim_at = 1.4;
 
@@ -37,7 +39,7 @@ CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of 
 model = 'Robot_model_Heading_control';
 load_system(model);
 open_system(model);
-%
+%%
 UseZOH = false;
 useI = false;
 UseHeading = true;
@@ -72,7 +74,6 @@ a = double(solve(-pi + deg2rad(gamma_M) == deg2rad(phase) + asin((1-a)/(1+a)), a
 alpha = a
 
 td = 1/(wc*sqrt(alpha)) % get Lead-time constant from Alpha
-
 CD_Head = minreal(tf([td, 1],[alpha*td, 1])); % transfer function for D-term of heading controller
 
 % Evaluate the open-loop transfer function at s = j*wc
@@ -145,8 +146,15 @@ alp = 1/(wc*td)^2
 % 14-15 Motor current (left, right) (A)
 % 16-19 Pose (X,Y,Z,H) (m,m,m,rad)
 % 20-21 Pose velocity (linear, turnrate) (m/s, rad/s)
-% 22    desired turnrate (rad/s)
-% 23    desired heading (rad)
+% 22  Desired turnrate (rad/s)
+% 23  Desired heading (rad)
+% 24-25 Controller Kp_v, TauI_v
+% 26-27 Controller Kp_t, TauI_t
+% 28-30 Controller Kp_h, alpha, TauI_h
+% 31-32 Controller Kp_av, lim_av
+% 33-34 Controller Kp_at, lim_at
+% 35-36  velRef,turnRef after Acceleration limit (m/s), (rad/s)
+% 37-38  Acceleration velocity, turnrate (m/s)
 
 
 % close all;
@@ -154,7 +162,12 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261106-120711.log'); % use the filename and directory of your logfile.
 % dd = load('logs\device-monitor-261105-164026.log'); % use the filename and directory of your logfile.
 % dd = load('logs\device-monitor-261111-105951.log'); % use the filename and directory of your logfile. % best heading controller
-dd = load('logs\device-monitor-261111-120025.log');
+% dd = load('logs\device-monitor-261111-120025.log');
+% dd = load('logs\device-monitor-261118-115631.log'); % velocity controller
+
+% filename = '261122-121309.log' % Good run on the track 
+filename = '261125-092330.log'
+dd = load(strcat('logs\device-monitor-',filename));
 
 t = dd(:,1);
 gyroTurnrate = dd(:,21);
@@ -165,36 +178,35 @@ windowSamples = round(Fs*windowTime);
 gyroDespiked = movmedian(gyroTurnrate, windowSamples, 'omitnan');
 gyroSmooth = movmean(gyroDespiked, windowSamples, 'omitnan');
 
-Kp_v = dd(end, 24);
-Tau_v = dd(end, 25);
-Kp_t = dd(end, 26);
-Tau_t = dd(end, 27);
-Kp_h = dd(end, 28);
-alpha_h = dd(end, 29);
-Tau_h = dd(end, 30);
-Kp_av = dd(end, 31);
-lim_av = dd(end, 32);
-Kp_at = dd(end, 33);
-lim_at = dd(end, 34);
+Kp_v = dd(end, 24);Tau_v = dd(end, 25);Kp_t = dd(end, 26);
+Tau_t = dd(end, 27);Kp_h = dd(end, 28);alpha_h = dd(end, 29);
+Tau_h = dd(end, 30);Kp_av = dd(end, 31);lim_av = dd(end, 32);
+Kp_at = dd(end, 33);lim_at = dd(end, 34);
 
 h = figure;
 hold on
-plot(dd(:,1), dd(:, 3)) % vel ref
-plot(dd(:,1), dd(:, 23)) % heading ref
-plot(dd(:,1), dd(:,20)) % vel linear
-plot(dd(:,1), dd(:,21)) % turnrate
-plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B) %turnrate odometry
+plot(dd(:,1), dd(:, 3), 'LineWidth', 1.5) % vel ref
+plot(dd(:,1), dd(:, 23), 'LineWidth', 1.5) % heading ref
+plot(dd(:,1), dd(:,20), 'LineWidth', 1.5) % vel linear
+plot(dd(:,1), dd(:,21), 'LineWidth', 1.5) % turnrate
+plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B, 'LineWidth', 1.5) %turnrate odometry
 plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
-plot(dd(:,1), dd(:, 19)) % heading
+plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5) % heading
 plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
+plot(dd(:,1), dd(:, 35),'LineWidth', 1.5) % vel ref after acclim
+plot(dd(:,1), dd(:, 36)*2/B,'LineWidth', 1.5) % turn ref after acclim
+plot(dd(:,1), dd(:, 37)/10,'LineWidth', 1.5) % accVel
+plot(dd(:,1), dd(:, 38)/10,'LineWidth', 1.5) % accTurn
+
 
 hold off
 grid on
-legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)')  
+legend('velRef (m/s)', 'headingRef (rad)', 'vel(m/s)', 'turnrate gyro(rad/s)', 'turnrate odometry(rad/s)','turnrate gyro smooth', 'heading (rad)', 'turn ref (rad/s)', 'velRef accLim', 'turnRef acclim', 'accVel / 10', 'accTurn/ 10')  
 
 xlabel('Time (sec)')
-% title(sprintf('Heading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s', Kp_h, alpha_h, Tau_h));
-title(sprintf('Turnrate controller: K_p = %.4f, \\tau_{i,t} = %.4f s, Kp_a = %.2f, lim_a = %.2f', Kp_t, Tau_t, Kp_at, lim_at));
+title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
+% title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
+% title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
 % h = figure;
@@ -203,17 +215,50 @@ xlim([dd(1, 1), dd(end, 1)])
 % xlabel('X')
 % ylabel('Y')
 % title('pose X, Y')
-% xlim([-0.6, 0.8])
-% ylim([-0.2, 1.4])
+% % xlim([-0.6, 0.8])
+% % ylim([-0.2, 1.4])
+%% Velocity controller values
 
-%%
-UseHeading = false;
+Kp_v = 0.02;
+tau_v = 0.04;
 
-%turnrate controller values
-Kp_t = 0.6;
-tau_t = 0.18;
+Kp_av = 25;
+lim_av = 5;
 
-Kp_at = 4;
-lim_at = 1;
-%%
+%% Heading controller values
 UseHeading = true;
+headRef = -pi/2;
+velRef = 0.5;
+step_time = 0.3;
+stop_time = 1.5;
+
+% Kp_h = 7.5;
+Kp_h = 10;
+% Tau_h = 0.08;
+Tau_h = 0.06;
+alpha_h = Ts/Tau_h + 0.01
+
+alpha_h*Tau_h
+Ts < alpha_h*Tau_h
+
+CD_Head = minreal(tf([Tau_h, 1],[alpha_h*Tau_h, 1])); % transfer function for D-term of heading controller
+
+Kp_at = 25;
+lim_at = 2;
+
+%% Turnrate controller values
+UseZOH = true;
+UseHeading = false;
+TurnRadius = 0.5;
+turnRef = 2;
+velRef = turnRef*TurnRadius;
+step_time = 0.25;
+stop_time = 1.5;
+
+Kp_at = 25;
+lim_at = 2;
+
+Kp_t = 0.7;
+tau_t = 0.035;
+% tau_t = 0.01;
+

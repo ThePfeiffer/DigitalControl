@@ -80,7 +80,10 @@ float Kp_at = 0;
 float lim_at = 0;
 float Kp_v = 0;
 float tau_v = 0;
-
+float velRef = 0;
+float turnRef = 0;
+float accVel = 0;
+float accTurn = 0;
 
 
 
@@ -98,6 +101,7 @@ UDifferentiator CtrlDifferentiatorHead;
 
 
 bool useHeadingCtrl = false;
+bool useTurnrateCtrl = false;
 
 // ////////////////////////////////////////
 // define a structure for log elements
@@ -123,6 +127,8 @@ typedef struct
   float accVel;
   float accTurn;
   float ControllerVals[11];
+  float velRef;
+  float turnRef;
 } LogData;
 //
 // allocate memory for data log in memory block 2 available only through malloc/new
@@ -162,6 +168,8 @@ void printLog()
   Serial.println("% 28-30 Controller Kp_h, alpha, TauI_h");
   Serial.println("% 31-32 Controller Kp_av, lim_av");
   Serial.println("% 33-34 Controller Kp_at, lim_at");
+  Serial.println("% 35-36  velRef,turnRef after Acceleration limit (m/s), (rad/s)");
+  Serial.println("% 37-38  Acceleration velocity, turnrate (m/s), (rad/s)");
 
 
   for (int i = 0; i < logsCnt; i++)
@@ -201,6 +209,10 @@ void printLog()
     Serial.print(" ");    Serial.print(d->ControllerVals[8], 5);    //32 lim_av
     Serial.print(" ");    Serial.print(d->ControllerVals[9], 5);   //33 Kp_at
     Serial.print(" ");    Serial.print(d->ControllerVals[10], 5);   //34 lim_at
+    Serial.print(" ");    Serial.print(d->velRef, 5);               //34 lim_at
+    Serial.print(" ");    Serial.print(d->turnRef, 5);               //34 lim_at
+    Serial.print(" ");    Serial.print(d->accVel, 5);               //34 lim_at
+    Serial.print(" ");    Serial.print(d->accTurn, 5);               //34 lim_at
     Serial.println("");
     d++;
   }
@@ -260,6 +272,12 @@ void updateLog()
 
     logs[logsCnt].ControllerVals[9] = Kp_at;
     logs[logsCnt].ControllerVals[10] = lim_at;
+
+    logs[logsCnt].velRef = velRef;
+    logs[logsCnt].turnRef = turnRef;
+
+    logs[logsCnt].accVel = accVel;
+    logs[logsCnt].accTurn = accTurn;
 
     logsCnt++;
   }
@@ -359,25 +377,37 @@ void controlUpdate()
   // called at every tick
 
   // reference given in missions
-  float velRef = desiredVelocity; //m/s /r2m; //convert from m/s to rad/s
-  float turnRef = desiredTurnrate;
+  velRef = desiredVelocity; //m/s /r2m; //convert from m/s to rad/s
+  turnRef = desiredTurnrate;
 
   if (useHeadingCtrl){
   // P-Lead-controller, Heading -> motor velocity.
   // const float Kp_h = 3.7154; // without accLim
   // const float Kp_h = 2.8721; // With acclim
   // const float Kp_h = 2.9;
-  Kp_h = 2.8;
+  // Kp_h = 2.8; // 11.6V
+  // Kp_h = 2.5;
   // // // // const float tau_h = 0.02;
   // const float alpha_h = 0.6824; // without accLim
   // const float alpha_h = 0.1957; // With acclim
-  alpha_h = 0.5;
+  // alpha_h = 0.5; // 11.6V
   // const float taud_h = 0.2751; // without accLim
   // const float taud_h = 0.411;
-  taud_h = 0.3; // With acclim
+  // taud_h = 0.3; // With acclim // 11.6V
   // const float taud_h = 0.1; // With acclim
   // const float wc = 5.5;
   // const float alpha_h = (1/(wc*taud_h))*(1/(wc*taud_h));
+
+  // good before velocity control change
+  // Kp_h = 2.8; // 11.6V
+  // alpha_h = 0.5; // 11.6V
+  // taud_h = 0.3; // With acclim // 11.6V
+
+  Kp_h = 8.5; // 
+  taud_h = 0.05; //
+  // alpha_h = 0.135; //
+  alpha_h = sampleTimeUs*pow10(-6) /taud_h + 0.01;
+  
 
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
@@ -412,19 +442,24 @@ void controlUpdate()
   prevLead_H = Lead_term_H;
 
   }
-  else
+  else if (useTurnrateCtrl)
   { // use turnrate controller.
   // PI-controller , Turnrate
   // const float Kp_t = 0.04;
   // const float TauI_t = 0.02;
 
   // Kp_t = 0.46; 
-  TauI_t = 0.18; // old was 0.165
-
-  Kp_t = 0.43;
-
+  // Kp_t = 0.43; // 11.6V
+  // Kp_t = 0.4; // 12.5V
+  // TauI_t = 0.165; // old
+  // TauI_t = 0.18;  // 11.6V
+  
   // Kp_t = 0.2;
   // TauI_t = 0.1;
+
+  Kp_t = 0.7;
+  TauI_t = 0.12;
+
   // calculate control error:
   float error_T = turnRef-poseVel[1]; // desired - current
 
@@ -437,37 +472,47 @@ void controlUpdate()
 
   // add sum
   turnRef = P_term_T + I_term_T;
-  }
+  } else {}
 
+
+  // ---------------------------------------------
   // calculate actual turnrate
-  turnRef =  turnRef * wheelBase/2;
+  // ---------------------------------------------
+  turnRef = turnRef * wheelBase/2;
+  
 
 
+  // ---------------------------------------------
   // Acceleration Limit Velocity
+  // ----------------------------------------------
   Kp_av = 25;
-  lim_av = 2;
+  lim_av = 5;
   float error_av = velRef - prevAccLimVel;
 
-  float accVel = constrain(error_av * Kp_av, -lim_av, lim_av);
+  accVel = constrain(error_av * Kp_av, -lim_av, lim_av);
   P_term_AV_int = accVel;
   velRef = AccLimVel.integrate();
   
   prevAccLimVel = velRef;
 
-
+  // ---------------------------------------------
   // Acceleration Limit Turnrate
-  Kp_at = 4;
-  lim_at = 0.6;
+  // ---------------------------------------------
+  Kp_at = 25;
+  lim_at = 2; //*2/wheelBase; // acceleration in rad/s^2
   float error_at = turnRef - prevAccLimTurn;
 
-  float accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
+  accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
   P_term_AT_int = accTurn;
   turnRef = AccLimTurn.integrate();
 
   prevAccLimTurn = turnRef;
 
 
+
+  // ---------------------------------------------
   // Mixer
+  // ---------------------------------------------
   // adjust references based on the turnRate, convert to rad/s.
   float velRefL = (velRef - (turnRef)) / r2m;
   float velRefR = (velRef + (turnRef)) / r2m;
@@ -499,13 +544,28 @@ void controlUpdate()
   */
 
 
+
+  // ---------------------------------------------
   // PI-controller , Velocity
+  // ---------------------------------------------
   // const float Kp = 0.0135;
   // const float TauI = 0.033;
 
   //
-  Kp_v = 0.0075;
-  tau_v = 0.035;
+  // Kp_v = 0.0075; //prev
+  // tau_v = 0.035; // prev
+
+  // Kp_v = 0.042; // fast
+  // tau_v = 0.09; // fast
+
+  // Kp_v = 0.025;
+  // tau_v = 0.028;
+
+  // Kp_v = 0.035; // no slip
+  // tau_v = 0.028;
+
+  Kp_v = 0.033; // best
+  tau_v = 0.028;
 
   // calculate control error:
   float error_L = velRefL-velLeft; 
@@ -545,6 +605,9 @@ void updatePose(){
 
   // TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
+  // wrap heading to [-pi:pi]
+  // while (pose[3] > M_PI)  pose[3] -= 2.0f * M_PI;
+  // while (pose[3] < -M_PI) pose[3] += 2.0f * M_PI;
 
   yVel = sin(pose[3]) * poseVel[0]; // m/s
   xVel = cos(pose[3]) * poseVel[0]; // m/s
@@ -615,9 +678,10 @@ void loop( void )
       // OneStepMeters();
       // TwoStepMeters();
       // Square();
-      TurnrateTest();
-      // FinalChallenge();
+      // TurnrateTest();
       // HeadingTest();
+      // VelTest();
+      FinalChallenge();
 
       //
       if (state > 0)

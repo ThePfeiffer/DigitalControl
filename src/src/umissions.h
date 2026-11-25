@@ -10,6 +10,7 @@ extern float desiredVelocity;
 extern float desiredTurnrate;
 extern float desiredHeading;
 extern bool useHeadingCtrl;
+extern bool useTurnrateCtrl;
 
 extern void start();
 extern void stop(float after);
@@ -24,7 +25,7 @@ void FinalChallenge();
 void Square();
 void TurnrateTest();
 void HeadingTest();
-
+void VelTest();
 
 
 #endif
