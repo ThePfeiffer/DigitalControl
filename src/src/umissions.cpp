@@ -364,7 +364,7 @@ void FinalChallenge()
         desiredHeading = 0;
         useHeadingCtrl = true;
 
-        endTime = time_sec + 0.8/desiredVelocity; // approximatly 1m
+        endTime = time_sec + 0.81/desiredVelocity; // approximatly 1m
         state = 11;
       }
       break;
@@ -376,7 +376,7 @@ void FinalChallenge()
         desiredHeading = 0; // -0.305
         useHeadingCtrl = true;
 
-        endTime = time_sec + 0.15/desiredVelocity;
+        endTime = time_sec + 0.155/desiredVelocity;
         state = 12;
       }
       break;
@@ -426,7 +426,7 @@ void FinalChallenge()
         // desiredHeading = M_PI;
         // useHeadingCtrl = true;
 
-        endTime = time_sec + 1.31/desiredVelocity; // approximatly 1.5m
+        endTime = time_sec + 1.3/desiredVelocity; // approximatly 1.5m
         state = 100;
       }
       break;
@@ -446,194 +446,6 @@ void FinalChallenge()
   }
 }
 
-void Square()
-{
-  static int sideCount = 0;
-  bool button;
-
-  switch (state)
-  {
-    case 0:
-      button = digitalReadFast(PIN_START_BUTTON);
-
-      if (button or robot.missionStart)
-      {
-        start();
-
-        sideCount = 0;
-        desiredVelocity = 0;
-        desiredHeading = 0;
-        useHeadingCtrl = true;
-
-        endTime = time_sec + 0.020;
-        state = 10;
-      }
-      break;
-
-    case 10: // Drive one side
-      if (time_sec > endTime)
-      {
-        desiredVelocity = 0.5;
-
-        endTime = time_sec + 0.75 / desiredVelocity; // side is 0.5m
-        state = 11;
-      }
-      break;
-
-    case 11: // Turn 90 degrees
-      if (time_sec > endTime)
-      {
-        sideCount++;
-
-        if (sideCount >= 2)
-        {
-          // The square is complete.
-          desiredVelocity = 0;
-          endTime = time_sec;
-          state = 100;
-        }
-        else
-        {
-          // desiredHeading is an absolute heading.
-          desiredHeading += M_PI / 2.0f;
-
-          desiredVelocity = 0.5;
-          endTime = time_sec + 0.1;
-          state = 10;
-        }
-
-        
-      }
-      break;
-
-    case 100:
-      if (time_sec > endTime)
-      {
-        stop(0.3);
-      }
-      break;
-
-    default:
-      if (time_sec > endTime)
-      {
-        finished();
-      }
-      break;
-  }
-}
-
-
-void TurnrateTest()
-{
-  bool button;
-
-  switch (state)
-  {
-    case 0:
-      button = digitalReadFast(PIN_START_BUTTON);
-
-      if (button or robot.missionStart)
-      {
-        start(); // initialize mission
-
-        desiredVelocity = 0;
-        desiredHeading = 0;
-        desiredTurnrate = 0;
-
-        endTime = time_sec + 0.520; // wait for initialization
-        state = 10;
-      }
-      break;
-
-    case 10: // 
-      if (time_sec > endTime) // drive for 1 m
-      {
-        
-        desiredVelocity = 1.1;  // should be in meters/sec
-        desiredHeading = 0;
-        useHeadingCtrl = true;
-
-        endTime = time_sec + 0.8/desiredVelocity; // approximatly 1m
-        state = 11;
-      }
-      break;
-    case 11: // 
-      if (time_sec > endTime) // turn to initilize cricle
-      {
-        
-        desiredVelocity = 0.6;  // should be in meters/sec
-        desiredHeading = 0; // -0.305
-        useHeadingCtrl = true;
-
-        endTime = time_sec + 0.15/desiredVelocity;
-        state = 111;
-      }
-      break;
-    case 111: // 
-      if (time_sec > endTime) // turn to initilize cricle
-      {
-        
-        desiredVelocity = 0.5;  // should be in meters/sec
-        desiredHeading = -0.7; // -0.305
-        useHeadingCtrl = true;
-
-        endTime = time_sec + 0.6;
-        state = 100;
-      }
-      break;
-    case 12: // turn in circle with diameter 1m
-      if (time_sec > endTime)
-      {
-        float turnRadius = 0.5;
-        useHeadingCtrl = false;
-        useTurnrateCtrl = true;
-        desiredVelocity = 0.9;  // should be in meters/sec
-        desiredTurnrate = desiredVelocity/turnRadius; // rad/s
-
-        endTime = time_sec + 0.73 * 2*M_PI/desiredTurnrate ; // ~ revolution
-        state = 13;
-      }
-      break;
-    case 13: // 
-      if (time_sec > endTime) // turn to end circle
-      {
-        desiredTurnrate = 0;
-        desiredVelocity = 0.5;  // should be in meters/sec
-        desiredHeading = 2.8; // 
-        useHeadingCtrl = true;
-        useTurnrateCtrl = false;
-
-        endTime = time_sec + 0.5;
-        state = 14;
-      }
-      break;
-    case 14: // 
-      if (time_sec > endTime) // 
-      {
-        
-        desiredVelocity = 1;  // should be in meters/sec
-        // desiredHeading = M_PI;
-        // useHeadingCtrl = true;
-
-        endTime = time_sec + 1.32/desiredVelocity; // approximatly 1.5m
-        state = 100;
-      }
-      break;
-    case 100:
-      if (time_sec > endTime)
-      {
-        stop(0.5);
-      }
-      break;
-
-    default:
-      if (time_sec > endTime)
-      {
-        finished();
-      }
-      break;
-  }
-}
 
 void HeadingTest()
 {

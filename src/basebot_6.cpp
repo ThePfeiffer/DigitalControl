@@ -416,7 +416,7 @@ void controlUpdate()
   float frac1 = 2*alpha_h*taud_h/(sampleTimeUs*1e-6);
   float frac2 = 2*taud_h/(sampleTimeUs*1e-6);
   // apply tustins method
-  float a1 = (1-frac1)/(1+frac1);
+  float a1 = (1-frac1)/(1 + frac1);
   float b0 = (1+frac2)/(1 + frac1);
   float b1 = (1-frac2)/(1 + frac1);
   

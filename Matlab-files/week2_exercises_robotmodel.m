@@ -125,7 +125,7 @@ syms('J');
 s1 = (-(D*L + J*R) - sqrt(D^2*L^2 - 2*D*J*L*R + J^2*R^2-4*J*Kb*Kt*L))/(2*J*L);
 s2 = (-(D*L + J*R) + sqrt(D^2*L^2 - 2*D*J*L*R + J^2*R^2-4*J*Kb*Kt*L))/(2*J*L);
 
-dWss*0.632/100 + mean(dd((2251:2476), 8))/100;
+dWss*0.632/100 + mean(dd((2251:2476), 8))/100
 
 tau1 = 1.0317-1.002;
 w1 = 1/tau1;
@@ -199,8 +199,9 @@ ti = Ni/w_c
 % Kp = 0.0203
 
 
-ti = 0.033
-Kp = 0.0135
+
+Kp = 0.0203
+ti = 0.0468
 
 %%
 C = Kp * (1/(ti*s) + 1); % Pi controller
@@ -220,3 +221,6 @@ info = stepinfo(T)
 %%
 
 
+1/tau
+
+1/tau1

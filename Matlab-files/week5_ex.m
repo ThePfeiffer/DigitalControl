@@ -69,18 +69,21 @@ clear
 
 load('Matlab-files\PI_controller.mat')
 open('Matlab-files\motor_model_P_Control_ZOH.slx')
+%%
 
 % Sample times for simulation
 % just stable:
-Ts = 0.063;
+% Ts = 0.063;
 
 % good enough
-Ts = 0.042;
+% Ts = 0.042;
 
 % normal
-Ts = 0.001;
+% Ts = 0.001;
 
-Ts = 0.030;
+% chosen
+Ts = 0.010;
+
 
 
 %%
@@ -128,3 +131,49 @@ for i = 1:length(plots)
     hold off
 
 end
+
+%%
+plots = {bb, cc, dd, ee};
+labels = {'1 ms', '42 ms', '62 ms', '100 ms'};
+
+% Match the response colors in the reference figure:
+% orange, yellow, purple, green
+colors = [
+    0.8500 0.3250 0.0980
+    0.9290 0.6940 0.1250
+    0.4940 0.1840 0.5560
+    0.4660 0.6740 0.1880
+    ];
+
+figure;
+hold on;
+
+h = gobjects(2 * numel(plots), 1);
+legendText = cell(2 * numel(plots), 1);
+
+for i = 1:numel(plots)
+    data = plots{i};
+    color = colors(i,:);
+
+    % Dashed step reference and solid measured velocity, same color
+    h(2*i-1) = plot(data(:,1), data(:,3), '--', ...
+        'Color', color, 'LineWidth', 1.5);
+    h(2*i) = plot(data(:,1), data(:,8) * r2m, '-', ...
+        'Color', color, 'LineWidth', 1.3);
+
+    legendText{2*i-1} = ['Step - ' labels{i}];
+    legendText{2*i} = ['Velocity - ' labels{i}];
+end
+
+grid on;
+xlabel('Time (seconds)');
+ylabel('Motor velocity (m/s)');
+title('Motor velocity response for different sampling times');
+legend(h, legendText, 'Location', 'best');
+xlim([0, max(cellfun(@(data) data(end,1), plots))]);
+hold off;
+
+%%
+length(bb(:, 1))
+bb(end, 1)
+length(bb(:, 1))/bb(end, 1)
