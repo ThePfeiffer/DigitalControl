@@ -133,13 +133,20 @@ for i = 1:length(plots)
 end
 
 %%
-plots = {bb, cc, dd, ee};
-labels = {'1 ms', '42 ms', '62 ms', '100 ms'};
+bb = load('logs\device-monitor-260930-115500_w5_Ts_1ms.log'); % use the filename and directory of your logfile.
+bc = load('logs\device-monitor-261204-091944.log')
+cc = load('logs\device-monitor-260930-115550_w5_Ts_42ms.log'); % use the filename and directory of your logfile.
+dd = load('logs\device-monitor-260930-115703_w5_Ts_62ms.log'); % use the filename and directory of your logfile.
+ee = load('logs\device-monitor-260930-115731_w5_Ts_100ms.log'); % use the filename and directory of your logfile.
+ff = load('logs\device-monitor-260930-120105_w5_Ts_500ms.log'); % use the filename and directory of your logfile.
+plots = {bb,bc, cc, dd, ee};
+labels = {'1 ms', '10ms','42 ms', '62 ms', '100 ms'};
 
 % Match the response colors in the reference figure:
 % orange, yellow, purple, green
 colors = [
     0.8500 0.3250 0.0980
+    0.1000 0.1500 0.8000
     0.9290 0.6940 0.1250
     0.4940 0.1840 0.5560
     0.4660 0.6740 0.1880
