@@ -25,6 +25,8 @@ void sequenceTwoSteps()
         start();
         // Prepare next state
         desiredVelocity = 0; // reference value to the controller
+        useHeadingCtrl = false;
+        useTurnrateCtrl = false;
         // to get start the log with no velocity
         endTime = time_sec + 0.020; // new state to end after 20ms
         state = 10;
@@ -90,6 +92,8 @@ void sequenceTwoStepsMetersPerSecond()
         start();
         // Prepare next state
         desiredVelocity = 0; // reference value to the controller
+        useHeadingCtrl = false;
+        useTurnrateCtrl = false;
         // to get start the log with no velocity
         endTime = time_sec + 0.020; // new state to end after 20ms
         state = 10;
