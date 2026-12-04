@@ -38,7 +38,6 @@ void printLog();
 #include "src/uimu2.h"
 #include "src/uencoder.h"
 #include "src/uintegrator.h"
-#include "src/udifferentiator.h"
 #include "src/umissions.h"
 
 /**
@@ -61,10 +60,8 @@ bool velSaturated = false;
 float P_term_L_int = 0;
 float P_term_R_int = 0;
 float P_term_T_int = 0;
-float P_term_H_int = 0;
 float P_term_AV_int = 0;
 float P_term_AT_int = 0;
-float P_term_H_diff = 0;
 float prevError_H = 0;
 float prevLead_H = 0;
 float prevAccLimVel = 0;
@@ -93,11 +90,10 @@ UIntegrator xVelIntegrator;
 UIntegrator CtrlIntegratorLeft;
 UIntegrator CtrlIntegratorRight;
 UIntegrator CtrlIntegratorTurn;
-UIntegrator CtrlIntegratorHead;
 UIntegrator AccLimVel;
 UIntegrator AccLimTurn;
 
-UDifferentiator CtrlDifferentiatorHead;
+
 
 
 bool useHeadingCtrl = false;
@@ -332,11 +328,9 @@ void start()
   xVelIntegrator.reset();
   yVelIntegrator.reset();
   TurnrateIntegrator.reset();
-  CtrlIntegratorHead.reset();
   CtrlIntegratorLeft.reset();
   CtrlIntegratorRight.reset();
   CtrlIntegratorTurn.reset();
-  CtrlDifferentiatorHead.reset();
   AccLimTurn.reset();
   AccLimVel.reset();
   
@@ -381,34 +375,14 @@ void controlUpdate()
   turnRef = desiredTurnrate;
 
   if (useHeadingCtrl){
-  // P-Lead-controller, Heading -> motor velocity.
-  // const float Kp_h = 3.7154; // without accLim
-  // const float Kp_h = 2.8721; // With acclim
-  // const float Kp_h = 2.9;
-  // Kp_h = 2.8; // 11.6V
-  // Kp_h = 2.5;
-  // // // // const float tau_h = 0.02;
-  // const float alpha_h = 0.6824; // without accLim
-  // const float alpha_h = 0.1957; // With acclim
-  // alpha_h = 0.5; // 11.6V
-  // const float taud_h = 0.2751; // without accLim
-  // const float taud_h = 0.411;
-  // taud_h = 0.3; // With acclim // 11.6V
-  // const float taud_h = 0.1; // With acclim
-  // const float wc = 5.5;
-  // const float alpha_h = (1/(wc*taud_h))*(1/(wc*taud_h));
+    // ---------------------------------------------
+    // P-Lead-controller, Heading -> motor velocity.
+    // ---------------------------------------------
 
-  // good before velocity control change
-  // Kp_h = 2.8; // 11.6V
-  // alpha_h = 0.5; // 11.6V
-  // taud_h = 0.3; // With acclim // 11.6V
-
-  Kp_h = 8.5; // 
-  taud_h = 0.05; //
-  // alpha_h = 0.135; //
+  Kp_h = 8.5; 
+  taud_h = 0.05; 
   alpha_h = sampleTimeUs*pow10(-6) /taud_h + 0.01;
   
-
   // calculate control error:
   float error_H = desiredHeading-pose[3]; // desired - current
   
@@ -422,18 +396,7 @@ void controlUpdate()
   
   float Lead_term_H = -a1*prevLead_H + b0*error_H + b1*prevError_H;
 
-  // // get P-term by multiplying with Kp
-  // float P_term_H = Kp_h*error_H;
-
-  // // Calculate Lead term
-  // float Lead_term_H = (taud_h * CtrlDifferentiatorHead.differentiate() + 1)/ (alpha_h*taud_h * CtrlDifferentiatorHead.differentiate() + 1);
-  
-  // // Calculate I term
-  // P_term_H_int = P_term_H * 1/tau_h;
-  // float I_term_H = CtrlIntegratorHead.integrate();
-
   // add sum
-  // float headRef = P_term_H + I_term_H;
   float headRef = Kp_h * Lead_term_H;
 
   turnRef = headRef;
@@ -443,20 +406,11 @@ void controlUpdate()
 
   }
   else if (useTurnrateCtrl)
-  { // use turnrate controller.
-  // PI-controller , Turnrate
-  // const float Kp_t = 0.04;
-  // const float TauI_t = 0.02;
-
-  // Kp_t = 0.46; 
-  // Kp_t = 0.43; // 11.6V
-  // Kp_t = 0.4; // 12.5V
-  // TauI_t = 0.165; // old
-  // TauI_t = 0.18;  // 11.6V
+  { 
+    // ---------------------------------------------
+    // PI-controller , Turnrate
+    // ---------------------------------------------
   
-  // Kp_t = 0.2;
-  // TauI_t = 0.1;
-
   Kp_t = 0.7;
   TauI_t = 0.12;
 
@@ -480,8 +434,6 @@ void controlUpdate()
   // ---------------------------------------------
   turnRef = turnRef * wheelBase/2;
   
-
-
   // ---------------------------------------------
   // Acceleration Limit Velocity
   // ----------------------------------------------
@@ -489,9 +441,9 @@ void controlUpdate()
   lim_av = 5;
   float error_av = velRef - prevAccLimVel;
 
-  accVel = constrain(error_av * Kp_av, -lim_av, lim_av);
+  accVel = constrain(error_av * Kp_av, -lim_av, lim_av); // multiply with kp to get acceleration and limit it to +-lim_av
   P_term_AV_int = accVel;
-  velRef = AccLimVel.integrate();
+  velRef = AccLimVel.integrate(); // integrate acceleration to get velocity reference
   
   prevAccLimVel = velRef;
 
@@ -500,14 +452,13 @@ void controlUpdate()
   // ---------------------------------------------
   Kp_at = 25;
   lim_at = 2; //*2/wheelBase; // acceleration in rad/s^2
-  float error_at = turnRef - prevAccLimTurn;
+  float error_at = turnRef - prevAccLimTurn; 
 
-  accTurn = constrain(error_at * Kp_at, -lim_at, lim_at);
+  accTurn = constrain(error_at * Kp_at, -lim_at, lim_at); // multiply with kp to get acceleration and limit it to +-lim_av
   P_term_AT_int = accTurn;
-  turnRef = AccLimTurn.integrate();
+  turnRef = AccLimTurn.integrate(); // integrate acceleration to get velocity reference
 
   prevAccLimTurn = turnRef;
-
 
 
   // ---------------------------------------------
@@ -525,7 +476,33 @@ void controlUpdate()
   // motor voltage limits(-9V to +9V)
   const float maxMotorVoltage = 9.0;
 
-  /* Not in use. Needs velRef in rad/s
+  // ---------------------------------------------
+  // PI-controller , Velocity
+  // ---------------------------------------------
+
+  Kp_v = 0.033;
+  tau_v = 0.028;
+
+  // calculate control error:
+  float error_L = velRefL-velLeft; 
+  float error_R = velRefR-velRight;
+
+  // get P-term by multiplying with Kp
+  float P_term_L = Kp_v*error_L;
+  float P_term_R = Kp_v*error_R;
+
+  // get I term
+  P_term_L_int = P_term_L * 1/tau_v;
+  P_term_R_int = P_term_R * 1/tau_v;
+
+  float I_term_L = CtrlIntegratorLeft.integrate();
+  float I_term_R = CtrlIntegratorRight.integrate();
+
+  // apply motor voltage, constrained to +-9V
+  motor.motorVoltage[0] = constrain(-(P_term_L + I_term_L), -maxMotorVoltage, maxMotorVoltage);
+  motor.motorVoltage[1] = constrain(P_term_R + I_term_R, -maxMotorVoltage, maxMotorVoltage);
+  
+  /* Not in use. Needs velRef in rad/s. Was used for sampling time test, but not for the final controller.
   // P-controller
   const float Kp = 0.0135;
 
@@ -542,57 +519,6 @@ void controlUpdate()
   // motor.motorVoltage[1] = Kp*error_R;
 
   */
-
-
-
-  // ---------------------------------------------
-  // PI-controller , Velocity
-  // ---------------------------------------------
-  // const float Kp = 0.0135;
-  // const float TauI = 0.033;
-
-  //
-  // Kp_v = 0.0075; //prev
-  // tau_v = 0.035; // prev
-
-  // Kp_v = 0.042; // fast
-  // tau_v = 0.09; // fast
-
-  // Kp_v = 0.025;
-  // tau_v = 0.028;
-
-  // Kp_v = 0.035; // no slip
-  // tau_v = 0.028;
-
-  Kp_v = 0.033; // best
-  tau_v = 0.028;
-
-  // calculate control error:
-  float error_L = velRefL-velLeft; 
-  float error_R = velRefR-velRight;
-
-  // get P-term by multiplying with Kp
-  float P_term_L = Kp_v*error_L;
-  float P_term_R = Kp_v*error_R;
-
-  // update integtrators with new P_terms
-  // CtrlIntegratorLeft.tick();
-  // CtrlIntegratorRight.tick();
-
-  // get I term
-  P_term_L_int = P_term_L * 1/tau_v;
-  P_term_R_int = P_term_R * 1/tau_v;
-
-  float I_term_L = CtrlIntegratorLeft.integrate();
-  float I_term_R = CtrlIntegratorRight.integrate();
-
-  // apply motor voltage, constrained to +-9V
-  motor.motorVoltage[0] = constrain(-(P_term_L + I_term_L), -maxMotorVoltage, maxMotorVoltage);
-  motor.motorVoltage[1] = constrain(P_term_R + I_term_R, -maxMotorVoltage, maxMotorVoltage);
-  
-
-  // in the main loop, there is a motor.tick() that actually send the
-  // values to the motor.
 }
 
 void updatePose(){
@@ -600,19 +526,14 @@ void updatePose(){
   float velRight = encoder.motorVelocity[1]*r2m; //m/s
 
   poseVel[0] = (velLeft + velRight)/2; //linear Vel
-  // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s
+  // poseVel[1] = (velRight - velLeft)/wheelBase; //turnrate rad/s // turnrate from odometry
   poseVel[1] = imu2.gyro[2] / 180.0 * M_PI; // turnrate rad/s
 
   // TurnrateIntegrator.tick(); // Update the integrator value with the current turnrate
   pose[3] = TurnrateIntegrator.integrate(); //Heading //rad
-  // wrap heading to [-pi:pi]
-  // while (pose[3] > M_PI)  pose[3] -= 2.0f * M_PI;
-  // while (pose[3] < -M_PI) pose[3] += 2.0f * M_PI;
 
   yVel = sin(pose[3]) * poseVel[0]; // m/s
   xVel = cos(pose[3]) * poseVel[0]; // m/s
-  // yVelIntegrator.tick();
-  // xVelIntegrator.tick();
 
   pose[0] = xVelIntegrator.integrate();//X
   pose[1] = yVelIntegrator.integrate();//Y
@@ -647,13 +568,8 @@ void setup()   // INITIALIZATION
   CtrlIntegratorTurn.setup(&P_term_T_int, sampleTimeUs);
   CtrlIntegratorTurn.setConstraints(-2.0f, 2.0f);
 
-  CtrlIntegratorHead.setup(&P_term_H_int, sampleTimeUs);
-  CtrlIntegratorHead.setConstraints(-2.0f, 2.0f);
-
   AccLimVel.setup(&P_term_AV_int, sampleTimeUs);
   AccLimTurn.setup(&P_term_AT_int, sampleTimeUs);
-
-  CtrlDifferentiatorHead.setup(&P_term_H_diff, sampleTimeUs);
 }
 
 /**

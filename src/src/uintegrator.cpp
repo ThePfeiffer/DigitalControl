@@ -24,13 +24,6 @@ float UIntegrator::integrate(){
 }
 
 
-// void UIntegrator::tick(){
-//     prevValue = currValue;
-//     if (valueToIntegrate != nullptr){
-//         currValue = *valueToIntegrate;
-//     }
-// }
-
 void UIntegrator::setup(float * valToIntegrate, float sampleTimeUs){
     valueToIntegrate = valToIntegrate;
     sampleTime = sampleTimeUs * 1e-6f;
