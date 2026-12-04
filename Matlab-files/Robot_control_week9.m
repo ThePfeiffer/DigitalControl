@@ -43,6 +43,12 @@ open_system(model);
 UseZOH = false;
 useI = false;
 UseHeading = true;
+headRef =0;
+velRef = 0.5;
+step_time = 0.1;
+stop_time = 1;
+turnRef = 0.5;
+
 % define points in model
 ios(1) = linio(strcat(model,'/Heading controller'),1,'openinput');
 ios(2) = linio(strcat(model, '/Robot model'),3,'openoutput');
@@ -61,7 +67,7 @@ w = logspace(0,2,1000);
 % bode(Gheading, w)
 % grid on
 %% Make P-Lead Heading controller
-tr = 0.4; % rise time
+tr = 0.1; % rise time
 gamma_M = 90; % phase margin
 tau = tr/2.2; % time constant
 wc = 1/tau; % cross-over frequency
@@ -135,6 +141,8 @@ alp = 1/(wc*td)^2
 
 %% Plot robot movement
 
+B = 0.145;  
+
 % 1 time (sec)
 % 2 state
 % 3   Desired value
@@ -166,7 +174,8 @@ alp = 1/(wc*td)^2
 % dd = load('logs\device-monitor-261118-115631.log'); % velocity controller
 
 % filename = '261122-121309.log' % Good run on the track 
-filename = '261125-092330.log'
+% filename = '261125-092330.log'
+filename = '261202-103513.log'
 dd = load(strcat('logs\device-monitor-',filename));
 
 t = dd(:,1);
@@ -209,14 +218,68 @@ title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4
 % title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
 xlim([dd(1, 1), dd(end, 1)])
 % 
-% h = figure;
-% plot(dd(:,16), dd(:, 17)) % x, y
-% grid on
-% xlabel('X')
-% ylabel('Y')
-% title('pose X, Y')
-% % xlim([-0.6, 0.8])
-% % ylim([-0.2, 1.4])
+h = figure;
+plot(dd(:,16), dd(:, 17)) % x, y
+grid on
+xlabel('X')
+ylabel('Y')
+title('pose X, Y')
+% xlim([-0.6, 0.8])
+% ylim([-0.2, 1.4])
+%%
+filename = '261202-103513.log'
+dd = load(strcat('logs\device-monitor-',filename));
+
+t = dd(:,1);
+gyroTurnrate = dd(:,21);
+Fs = 1/median(diff(t));
+% windowTime = 0.10;                    % seconds
+% windowSamples = round(Fs*windowTime);
+% Remove short spikes, then apply moving average
+% gyroDespiked = movmedian(gyroTurnrate, windowSamples, 'omitnan');
+% gyroSmooth = movmean(gyroDespiked, windowSamples, 'omitnan');
+
+Kp_v = dd(end, 24);Tau_v = dd(end, 25);Kp_t = dd(end, 26);
+Tau_t = dd(end, 27);Kp_h = dd(end, 28);alpha_h = dd(end, 29);
+Tau_h = dd(end, 30);Kp_av = dd(end, 31);lim_av = dd(end, 32);
+Kp_at = dd(end, 33);lim_at = dd(end, 34);
+
+h = figure;
+hold on
+plot(dd(:,1), dd(:, 3), 'LineWidth', 1.5, 'Color',[1, 0.5, 0]) % vel ref
+plot(dd(:,1), dd(:, 23), 'LineWidth', 1.5) % heading ref
+plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
+plot(dd(:,1), dd(:, 35),'LineWidth', 1.5) % vel ref after acclim
+plot(dd(:,1), dd(:, 36)*2/B,'LineWidth', 1.5) % turn ref after acclim
+plot(dd(:,1), dd(:,20), 'LineWidth', 1.5) % vel linear
+plot(dd(:,1), dd(:,21), 'LineWidth', 1.5) % turnrate gyro
+% plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B, 'LineWidth', 1.5) %turnrate odometry
+% plot(t, gyroSmooth, 'b', 'LineWidth', 1.5);
+plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5) % heading
+plot(dd(:,1), dd(:, 37)/10,'LineWidth', 1.5, 'color', 'red') % accVel
+plot(dd(:,1), dd(:, 38)/10,'LineWidth', 1.5, 'color', 'green') % accTurn
+
+
+hold off
+grid on
+legend('Vel Ref (m/s)', 'Heading Ref (rad)', 'Turnrate Ref (rad/s)', 'Vel Ref Acc limited (m/s)', 'Turnrate Acc limited (rad/s)','Vel (m/s)', 'Turnrate gyro (rad/s)', 'Heading (rad)',  'Linear acc (m/s^2) / 10 ', 'Angular acc (rad/s^2) / 10',Location='Northwest')  
+
+xlabel('Time (sec)')
+% title(strcat(filename,sprintf('\nHeading controller: K_p = %.4f, \\alpha_h = %.4f, \\tau_{d,h} = %.4f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_h, alpha_h, Tau_h, Kp_at, lim_at,dd(1,10))));
+% title(sprintf('Turnrate controller: K_p = %.3f, \\tau_{i,t} = %.3f s, Kp_a = %.2f, lim_a = %.2f, battery = %.2f', Kp_t, Tau_t, Kp_at, lim_at,dd(1,10)));
+% title(sprintf('Velocity controller: K_p = %.4f, \\tau_{i,v} = %.4f s, Kp_v = %.2f, lim_v = %.2f, battery = %.2f', Kp_v, Tau_v, Kp_av, lim_av,dd(1,10)));
+title('Final run on the track')
+xlim([dd(1, 1), dd(end, 1)])
+% 
+
+h = figure;
+plot(dd(:,16), dd(:, 17)) % x, y
+grid on
+xlabel('X')
+ylabel('Y')
+title('Robot path during the final run on the track')
+% xlim([-0.6, 0.8])
+% ylim([-0.2, 1.4])
 %% Velocity controller values
 
 Kp_v = 0.02;
@@ -225,8 +288,16 @@ tau_v = 0.04;
 Kp_av = 25;
 lim_av = 5;
 
+UseHeading = true;
+UseZOH = true;
+headRef =0;
+velRef = 0.5;
+step_time = 0.3;
+stop_time = 1.5;
+
 %% Heading controller values
 UseHeading = true;
+UseZOH = true;
 headRef = -pi/2;
 velRef = 0.5;
 step_time = 0.3;
