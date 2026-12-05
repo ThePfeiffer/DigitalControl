@@ -477,9 +477,7 @@ title('pose X, Y')
 filename = '261202-103513.log'
 dd = load(strcat('logs\device-monitor-',filename));
 
-t = dd(:,1);
-gyroTurnrate = dd(:,21);
-Fs = 1/median(diff(t));
+B = 0.145;  
 
 Kp_v = dd(end, 24);Tau_v = dd(end, 25);Kp_t = dd(end, 26);
 Tau_t = dd(end, 27);Kp_h = dd(end, 28);alpha_h = dd(end, 29);
@@ -494,19 +492,21 @@ plot(dd(:,1), dd(:, 22),'LineWidth', 1.5) % turnrate ref
 plot(dd(:,1), dd(:, 35),'LineWidth', 1.5) % vel ref after acclim
 plot(dd(:,1), dd(:, 36)*2/B,'LineWidth', 1.5) % turn ref after acclim
 plot(dd(:,1), dd(:,20), 'LineWidth', 1.5) % vel linear
-plot(dd(:,1), dd(:,21), 'LineWidth', 1.5) % turnrate gyro
-plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5) % heading
+plot(dd(:,1), dd(:,21), 'LineWidth', 1) % turnrate gyro
+plot(dd(:,1), (dd(:,9)-dd(:,8))*r2m/B, 'LineWidth', 0.75, 'color', [0.5, 0.7, 0.5]) %turnrate odometry
+plot(dd(:,1), dd(:, 19), 'LineWidth', 1.5, 'color', [0.5, 0.5, 1]) % heading
 plot(dd(:,1), dd(:, 37)/10,'LineWidth', 1.5, 'color', 'red') % accVel
 plot(dd(:,1), dd(:, 38)/10,'LineWidth', 1.5, 'color', 'green') % accTurn
 
 
 hold off
 grid on
-legend('Vel Ref (m/s)', 'Heading Ref (rad)', 'Turnrate Ref (rad/s)', 'Vel Ref Acc limited (m/s)', 'Turnrate Acc limited (rad/s)','Vel (m/s)', 'Turnrate gyro (rad/s)', 'Heading (rad)',  'Linear acc (m/s^2) / 10 ', 'Angular acc (rad/s^2) / 10',Location='Northwest')  
+legend('Vel Ref (m/s)', 'Heading Ref (rad)', 'Turnrate Ref (rad/s)', 'Vel Ref Acc limited (m/s)', 'Turnrate Acc limited (rad/s)','Vel (m/s)', 'Turnrate IMU (rad/s)', 'Turnrate Odometry (rad/s)','Heading (rad)',  'Linear acc (m/s^2) / 10 ', 'Angular acc (rad/s^2) / 10',Location='Northwest')  
 
 xlabel('Time (sec)')
 title('Final run on the track')
 xlim([dd(1, 1), dd(end, 1)])
+ylim([-5, 5])
 
 h = figure;
 plot(dd(:,16), dd(:, 17)) % x, y

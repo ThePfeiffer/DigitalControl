@@ -468,6 +468,10 @@ void controlUpdate()
   float velRefL = (velRef - (turnRef)) / r2m;
   float velRefR = (velRef + (turnRef)) / r2m;
 
+  
+  // ---------------------------------------------
+  // PI-controller , Velocity
+  // ---------------------------------------------
 
   // Measured wheel velocity (positive is forward)
   float velLeft = -encoder.motorVelocity[0];
@@ -475,10 +479,6 @@ void controlUpdate()
 
   // motor voltage limits(-9V to +9V)
   const float maxMotorVoltage = 9.0;
-
-  // ---------------------------------------------
-  // PI-controller , Velocity
-  // ---------------------------------------------
 
   Kp_v = 0.033;
   tau_v = 0.028;
