@@ -365,7 +365,7 @@ UseHeading = true;
 UseZOH = true;
 headRef = -pi/2;
 velRef = 0.5;
-step_time = 0.3;
+step_time = 0.35;
 stop_time = 1.5;
 
 % Kp_h = 7.5;
@@ -394,8 +394,8 @@ stop_time = 1.5;
 Kp_at = 25;
 lim_at = 2;
 
-Kp_t = 0.7;
-tau_t = 0.035;
+Kp_t = 0.95;
+tau_t = 0.039;
 
 %% Plot robot movement
 
