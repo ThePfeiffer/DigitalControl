@@ -188,8 +188,8 @@ ti = Ni/w_c
 
 C = Kp * (1/(ti*s) + 1); % Pi controller
 
-L = C*G; % full system
-[GM, PM, Wcg, Wcp] = margin(L); % get margins
+LS = C*G; % full system
+[GM, PM, Wcg, Wcp] = margin(LS); % get margins
 
 fprintf('Phase Margin = %.2f deg\n', PM); % phase margin
 fprintf('Gain Crossover Frequency = %.2f rad/s\n', Wcp); % gain
@@ -394,8 +394,8 @@ stop_time = 1.5;
 Kp_at = 25;
 lim_at = 2;
 
-Kp_t = 0.95;
-tau_t = 0.039;
+Kp_t = 0.7;
+tau_t = 0.029;
 
 %% Plot robot movement
 
